@@ -491,7 +491,7 @@ html, body {
       <button id="mobMenuBtn" class="mob-menu-btn" type="button">☰ 目录</button>
       <span class="brand-badge">ESP32-S3</span>
       <span class="brand-title">交互式硬件架构与底层原理学习系统</span>
-      <span class="brand-sub">TRM v1.8 · 双核 Xtensa LX7 240MHz + PIE AI · v1.1</span>
+      <span class="brand-sub">TRM v1.8 · 双核 Xtensa LX7 240MHz + PIE AI · v2.0</span>
       <span id="mobCurSec" class="mob-cur-sec">1.1 PIE 128-bit 向量架构</span>
     </div>
     <div class="legend-bar" title="全局硬件信号色标规范">
@@ -503,8 +503,8 @@ html, body {
       <span class="legend-item"><span class="legend-dot dashed"></span>关断/高阻</span>
     </div>
     <div class="top-tools-grp">
-      <button id="btnToolbox" class="tool-launch-btn" type="button" title="打开 ESP32-S3 时钟/Strapping引脚/PWM/串口/CAN/内存工具箱">🧰 工具箱</button>
-      <button id="btnVerInfo" class="ver-pill" type="button" title="查看版本与离线缓存更新">v1.1</button>
+      <button id="btnToolbox" class="tool-launch-btn" type="button" title="打开 ESP32-S3 6合1 硬件工程工具箱">🧰 工具箱</button>
+      <button id="btnVerInfo" class="ver-pill" type="button" title="查看版本与离线缓存更新">v2.0</button>
     </div>
   </header>
 
@@ -601,7 +601,7 @@ html, body {
 /* ============================================================================
  * ESP32-S3 TRM v1.8 核心交互引擎 (全 6 卷 39 章 64 模块)
  * ============================================================================ */
-const APP_VERSION = 'v1.1';
+const APP_VERSION = 'v2.0';
 const STORAGE_KEY = 'esp32_s3_trm_pwa_v1';
 
 const TOC_DATA = [
@@ -1074,9 +1074,9 @@ function flipRegBit(bit) {
   }
   const cur = reg.get() >>> 0;
   let v = (cur ^ (1 << bit)) >>> 0;
-  if (field.acc === 'WT' || field.acc === 'W1C' || field.acc === 'W1TC') {
+  if (field.acc === 'WT' || field.acc === 'WO' || field.acc === 'W1C' || field.acc === 'W1TC') {
     v = (cur | (1 << bit)) >>> 0;
-    setTicker(`⚡ 触发 ${reg.name}.${field.name} (${field.acc})：写 1 生效后硬件自动清 0！`);
+    setTicker(`⚡ 触发 ${reg.name}.${field.name} (${field.acc})：写 1 触发硬件动作！`);
   }
   reg.set(v, bit);
   if (field.onChange) field.onChange(getBits(v, field.hi, field.lo));
@@ -1208,6 +1208,23 @@ function fitSvgTextNodes(host) {
   });
 }
 
+function buildSpecStrip(id, sec) {
+  const ch = findParentChapter(id);
+  const regs = (sec && sec.registers) ? (sec.registers() || []) : [];
+  const addrMatch = regs[0] && String(regs[0].addr || '').match(/0x[0-9A-Fa-f_]+/);
+  const baseStr = addrMatch ? addrMatch[0] : (regs[0] ? String(regs[0].addr).split(' ')[0] : '系统全局');
+  const pageMatch = String(sec.meta || '').match(/p\.\d+(?:[–-]\d+)?/);
+  const trmLoc = `Ch${ch ? ch.num : '?'} ${pageMatch ? '· ' + pageMatch[0] : '· TRM v1.8'}`;
+  const regSummary = regs.length ? `${regs.length} 组 (${regs[0].name.replace(/_REG$/,'')})` : '系统总览';
+  const simMode = STEP_HANDLERS[id] ? '⏭ 支持单步状态推进' : '🎛️ 32-bit 位级实时联动';
+  return `<div class="kv-strip">
+    <div class="kv-box"><div class="kv-k">手册章节定位</div><div class="kv-v">${trmLoc}</div></div>
+    <div class="kv-box"><div class="kv-k">模块映射基址</div><div class="kv-v" style="color:#fbbf24">${baseStr}</div></div>
+    <div class="kv-box"><div class="kv-k">位级寄存器台</div><div class="kv-v" style="color:#4ade80;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${regSummary}">${regSummary}</div></div>
+    <div class="kv-box"><div class="kv-k">交互仿真引擎</div><div class="kv-v" style="color:#c084fc">${simMode}</div></div>
+  </div>`;
+}
+
 function renderAll() {
   const sec = SECTIONS[APP.sectionId];
   if (!sec) return;
@@ -1223,7 +1240,7 @@ function renderAll() {
   const stageEl = document.getElementById('stageHost');
   renderStagePreservingInput(sec, stageEl, document.getElementById('inlineToolbar'));
   fitSvgTextNodes(stageEl);
-  document.getElementById('guideHost').innerHTML = sec.guide();
+  document.getElementById('guideHost').innerHTML = buildSpecStrip(APP.sectionId, sec) + sec.guide();
   renderRegisters(sec);
   syncQuickOps();
   applySvgZoom();
@@ -1272,13 +1289,13 @@ function selectSection(id) {
   }
   function regPieCtrl() {
     return {
-      name:'PIE SAR / SAR_BYTE / FFT_BIT_WIDTH', addr:'CPU 特殊寄存器 (WUR/RUR)', reset:'0x0000_0000',
+      name:'PIE 特殊控制视图 (FFT_BIT_WIDTH / SAR_BYTE / SAR)', addr:'CPU 内部 (WUR/RUR 用户特殊 + WSR.SAR)', reset:'0x0000_0000',
       get:()=>((APP.pie.fftWidth&0xF)<<16)|((APP.pie.sarByte&0xF)<<8)|(APP.pie.sar&0x3F),
       set:v=>{ APP.pie.fftWidth=(v>>>16)&7; APP.pie.sarByte=(v>>>8)&0xF; APP.pie.sar=v&0x3F; },
       fields:[
-        { hi:18, lo:16, name:'FFT_BIT_WIDTH', acc:'R/W', desc:'EE.BITREV 地址位数 (0~7 → 3~10位，对应 8点~1024点 FFT)', opts:{0:'0: 8点(3b)',1:'1: 16点(4b)',2:'2: 32点',3:'3: 64点',4:'4: 128点',5:'5: 256点',6:'6: 512点',7:'7: 1024点(10b)'} },
-        { hi:11, lo:8, name:'SAR_BYTE[3:0]', acc:'R/W', desc:'非对齐 128-bit 加载时的低 4 位字节偏移 (由 EE.LD.128.USAR 自动写入)' },
-        { hi:5, lo:0, name:'SAR[5:0]', acc:'R/W', desc:'向量移位与定点数乘加右移量 (0~63)' }
+        { hi:18, lo:16, name:'FFT_BIT_WIDTH (WUR/RUR)', acc:'R/W', desc:'PIE 用户特殊寄存器：EE.BITREV 地址位数 (0~7 → 3~10位，对应 8点~1024点 FFT)', opts:{0:'0: 8点(3b)',1:'1: 16点(4b)',2:'2: 32点',3:'3: 64点',4:'4: 128点',5:'5: 256点',6:'6: 512点',7:'7: 1024点(10b)'} },
+        { hi:11, lo:8, name:'SAR_BYTE[3:0] (WUR/RUR)', acc:'R/W', desc:'PIE 用户特殊寄存器：非对齐 128-bit 加载低 4 位字节偏移 (由 EE.LD.128.USAR 自动写入)' },
+        { hi:5, lo:0, name:'SAR[5:0] (WSR/RSR)', acc:'R/W', desc:'Xtensa 内核特殊寄存器 SAR：向量移位与定点数乘加右移量 (0~63，本台聚合展示便于联调)' }
       ]
     };
   }
@@ -1316,7 +1333,7 @@ function selectSection(id) {
         <text x="410" y="78" text-anchor="middle" fill="#4ade80" font-weight="800" font-size="13">并行 SIMD MAC 阵列</text>
         <text x="410" y="116" text-anchor="middle" fill="#f8fafc" font-family="var(--font-mono)" font-weight="800" font-size="18">${cur[1]} 路并行运算</text>
         <text x="410" y="148" text-anchor="middle" fill="#38bdf8" font-size="11.5">融合 载入 + 乘加 + 移位 单指令!</text>
-        <text x="410" y="178" text-anchor="middle" class="svg-dim">如 EE.VMULAS.S8.QACC.LD.INCP</text>
+        <text x="410" y="178" text-anchor="middle" class="svg-dim">如 EE.VSMULAS.S8.QACC.LD.INCP</text>
         <text x="410" y="204" text-anchor="middle" class="svg-dim">专用复数乘 CMUL / 蝶形 R2BF</text>
 
         <rect x="552" y="48" width="244" height="176" rx="9" class="svg-box" stroke="#a855f7"/>
@@ -1364,7 +1381,7 @@ function selectSection(id) {
         }).join('')}
 
         <rect x="24" y="192" width="772" height="214" rx="9" fill="#0b1120" stroke="${p.hazardDemo?'#ef4444':'#22c55e'}" stroke-width="2"/>
-        <text x="44" y="222" fill="${p.hazardDemo?'#f87171':'#4ade80'}" font-weight="800" font-size="13">2. 图 1.7-1 流水线数据冒险：${p.hazardDemo?'❌ 背靠背 M→E 依赖导致硬件插入 1 拍 STALL 停顿!':'✅ 插入独立指令掩盖延迟，双发射/流水线 100% 满载!'}</text>
+        <text x="44" y="222" fill="${p.hazardDemo?'#f87171':'#4ade80'}" font-weight="800" font-size="13">2. 图 1.7-1 流水线数据冒险：${p.hazardDemo?'❌ 背靠背 M→E 依赖导致硬件插入 1 拍 STALL 停顿!':'✅ 插入独立指令掩盖延迟，5 级单发射流水线 100% 满载!'}</text>
         <text x="44" y="256" fill="#38bdf8" font-family="var(--font-mono)" font-size="12">Inst A: EE.VLD.128.IP q0, a2, 16   │ [ I ] [ R ] [ E ] [ M:出q0! ] [ W ]</text>
         <text x="44" y="290" fill="${p.hazardDemo?'#f87171':'#fbbf24'}" font-family="var(--font-mono)" font-size="12">${p.hazardDemo?'Inst B: EE.VMULAS.S8  q0, q1 (等!) │       [ I ] [ R ] [ ⛔STALL ] [ E:读q0 ] [ M ]':'Inst X: EE.VLD.128.IP q2, a3, 16   │       [ I ] [ R ] [ E ]       [ M ]      [ W ]'}</text>
         ${!p.hazardDemo?`<text x="44" y="324" fill="#4ade80" font-family="var(--font-mono)" font-size="12">Inst B: EE.VMULAS.S8  q0, q1 (0等!) │             [ I ] [ R ]       [ E:直读! ] [ M ]</text>`:''}
@@ -1372,6 +1389,8 @@ function selectSection(id) {
       </svg>`;
     }
   };
+  STEP_HANDLERS.e1_1 = () => { APP.pie.laneMode = (APP.pie.laneMode + 1) % 3; renderAll(); return true; };
+  STEP_HANDLERS.e1_2 = () => { APP.pie.gpioOut = ((APP.pie.gpioOut << 1) | (APP.pie.gpioOut >>> 7)) & 0xFF; APP.pie.hazardDemo = !APP.pie.hazardDemo; renderAll(); return true; };
 
   /* ---------- Ch2 超低功耗协处理器 (ULP-FSM / ULP-RISC-V / RTC I2C) ---------- */
   APP.ulp = {
@@ -1447,15 +1466,15 @@ function selectSection(id) {
         <rect x="24" y="48" width="376" height="160" rx="9" fill="#162033" stroke="${isFsm?'#22c55e':'#334155'}" stroke-width="${isFsm?2.5:1}"/>
         <text x="212" y="76" text-anchor="middle" fill="${isFsm?'#4ade80':'#94a3b8'}" font-weight="800" font-size="13">ULP-FSM (复位默认 COCPU_SEL=1)</text>
         <text x="44" y="106" fill="#e2e8f0" font-size="11.5">• 4×16-bit 通用寄存器 R0~R3 + 8-bit 阶段计数器</text>
-        <text x="44" y="132" fill="#e2e8f0" font-size="11.5">• 专用指令直操外设：ADC / TSENS / I2C_RD / WAKE</text>
-        <text x="44" y="158" fill="#e2e8f0" font-size="11.5">• 极简逻辑功耗最低，用汇编或宏编写</text>
+        <text x="44" y="132" fill="#e2e8f0" font-size="11.5">• 专用指令直操外设：ADC / TSENS / REG_RD·WR / WAKE</text>
+        <text x="44" y="158" fill="#e2e8f0" font-size="11.5">• 极简逻辑功耗最低 (S3 由 REG_RD/WR 操控 RTC_I2C)</text>
         <text x="44" y="186" class="svg-dim">• 结束执行 HALT 指令自动重新进入休眠</text>
 
         <rect x="420" y="48" width="376" height="160" rx="9" fill="#162033" stroke="${!isFsm?'#06b6d4':'#334155'}" stroke-width="${!isFsm?2.5:1}"/>
         <text x="608" y="76" text-anchor="middle" fill="${!isFsm?'#38bdf8':'#94a3b8'}" font-weight="800" font-size="13">ULP-RISC-V (RV32IMC · COCPU_SEL=0)</text>
         <text x="440" y="106" fill="#e2e8f0" font-size="11.5">• 标准 32×32-bit GPR，直接用 GCC 写 C 语言！</text>
         <text x="440" y="132" fill="#e2e8f0" font-size="11.5">• 带硬件 32b 乘除器 (MUL/DIV=34拍, MULH=66拍)</text>
-        <text x="440" y="158" fill="#e2e8f0" font-size="11.5">• 支持 4 路中断 Q0~Q3 (含 RTC 外设 IRQ31)</text>
+        <text x="440" y="158" fill="#e2e8f0" font-size="11.5">• 4 路中断源 IRQ0/1/2/31 (配自定义寄存器 q0~q3)</text>
         <text x="440" y="186" class="svg-dim">• 结束置位 COCPU_DONE=1 退出并重装定时器</text>
 
         <rect x="24" y="228" width="772" height="178" rx="9" fill="#0b1120" stroke="#a855f7"/>
@@ -1483,7 +1502,7 @@ function selectSection(id) {
       tb.innerHTML = `<span style="color:#94a3b8">ULP-RISC-V 乘除耗时：MUL/DIV/REM = <b style="color:#4ade80">34 周期</b> · MULH* = <b style="color:#fbbf24">66 周期</b></span>`;
       const rows = [
         ['ULP-FSM: ALU / LD / ST', '16-bit 运算与读写 RTC_SLOW_MEM', 'ST 支持地址自增与指定偏移写全字'],
-        ['ULP-FSM: ADC / TSENS / I2C', '硬件单指令启动模拟采样/读 I2C', '不唤醒主核直接读片上 ADC 与温度'],
+        ['ULP-FSM: ADC / TSENS', '硬件单指令启动 SAR ADC 与温度采样', '🚨 S3 移除了旧 ESP32 的 I2C_RD/WR 指令，改用 REG_RD/WR 操作 RTC_I2C!'],
         ['ULP-FSM: WAKE / HALT / WAIT', '唤醒主核 / 停机重睡 / 延时拍', 'REG_RD/REG_WR 仅限访问 RTC 外设地址'],
         ['ULP-RISC-V: IRQ 0', '内部定时器中断', '通过 maskirq / retirq 专用指令管理'],
         ['ULP-RISC-V: IRQ 1 / IRQ 2', '非法指令/EBREAK · 总线/非对齐错', '🚨 若被屏蔽时发生将直接静默 HALT！'],
@@ -1526,7 +1545,7 @@ function selectSection(id) {
   };
   const GDMA_PERIS = ['0: SPI2','1: SPI3','2: UHCI0 (UART)','3: I2S0','4: I2S1','5: LCD / CAM','6: AES','7: SHA','8: ADC','9: RMT'];
   function regGdmaIn() {
-    const off = (APP.gdma.ch * 0xC0).toString(16).toUpperCase().padStart(4,'0');
+    const off = (APP.gdma.ch * 0xC0).toString(16).toUpperCase().padStart(3,'0');
     return {
       name:`GDMA_IN_CONF0_CH${APP.gdma.ch}_REG`, addr:`0x6003_F${off}`, reset:'0x0000_0000',
       get:()=>APP.gdma.inConf0, set:v=>{ APP.gdma.inConf0 = v & 0x1F; },
@@ -1539,7 +1558,7 @@ function selectSection(id) {
     };
   }
   function regGdmaOut() {
-    const off = (APP.gdma.ch * 0xC0 + 0x60).toString(16).toUpperCase().padStart(4,'0');
+    const off = (APP.gdma.ch * 0xC0 + 0x60).toString(16).toUpperCase().padStart(3,'0');
     return {
       name:`GDMA_OUT_CONF0_CH${APP.gdma.ch}_REG`, addr:`0x6003_F${off}`, reset:'0x0000_0008',
       get:()=>APP.gdma.outConf0, set:v=>{ APP.gdma.outConf0 = v & 0x3F; },
@@ -1552,7 +1571,7 @@ function selectSection(id) {
     };
   }
   function regGdmaPeri() {
-    const off = (APP.gdma.ch * 0xC0 + 0x48).toString(16).toUpperCase().padStart(4,'0');
+    const off = (APP.gdma.ch * 0xC0 + 0x48).toString(16).toUpperCase().padStart(3,'0');
     return {
       name:`GDMA_IN_PERI_SEL_CH${APP.gdma.ch}_REG`, addr:`0x6003_F${off}`, reset:'0x0000_003F',
       get:()=>APP.gdma.periIn & 0x3F, set:v=>{ APP.gdma.periIn = Math.min(9, v & 0x3F); },
@@ -1651,11 +1670,69 @@ function selectSection(id) {
       </svg>`;
     }
   };
+  STEP_HANDLERS.e3_1 = () => { APP.gdma.ch = (APP.gdma.ch + 1) % 5; APP.gdma.periIn = (APP.gdma.periIn + 1) % 10; renderAll(); return true; };
+  STEP_HANDLERS.e3_2 = () => { APP.gdma.extBkSize = (APP.gdma.extBkSize + 1) % 3; renderAll(); return true; };
 
   /* ---------- Ch4 系统和存储器 ---------- */
-  APP.mem = { icacheKb: 32, dcacheKb: 64, periFilter: '', log: '存储器就绪：双核 LX7 共享 384KB ROM + 512KB 片内 SRAM + 16KB RTC + 32MB Flash/PSRAM 高速缓存映射！' };
+  APP.mem = {
+    icacheKb: 32, dcacheKb: 64, dcacheBlkMode: 1, dcacheEn: 1,
+    memPd: 0x00000000, memPu: 0x00003FFF, sysCacheCtrl: 0x00000005,
+    periFilter: '',
+    log: '存储器就绪：双核 LX7 共享 384KB ROM + 512KB 片内 SRAM + 16KB RTC + 32MB Flash/PSRAM 高速缓存映射！'
+  };
+  function regSysconMemPd() {
+    return {
+      name:'SYSCON_MEM_POWER_DOWN_REG', addr:'0x6002_60AC', reset:'0x0000_0000',
+      get:()=>APP.mem.memPd, set:v=>{ APP.mem.memPd = v & 0x3FFF; },
+      fields:[
+        { hi:13, lo:3, name:'SYSCON_SRAM_POWER_DOWN', acc:'R/W', desc:'11 块片内 SRAM 低功耗保持态控制 (置 1 使对应块在 Light-sleep 进 Retention 模式：数据保留、暂停访问!)' },
+        { hi:2, lo:0, name:'SYSCON_ROM_POWER_DOWN', acc:'R/W', desc:'3 块片内 ROM 低功耗保持态控制 (复位默认 0)' }
+      ]
+    };
+  }
+  function regSysconMemPu() {
+    return {
+      name:'SYSCON_MEM_POWER_UP_REG', addr:'0x6002_60B0', reset:'0x0000_3FFF',
+      get:()=>APP.mem.memPu, set:v=>{ APP.mem.memPu = v & 0x3FFF; },
+      fields:[
+        { hi:13, lo:3, name:'SYSCON_SRAM_POWER_UP', acc:'R/W', desc:'强制对应内部 SRAM 块在睡眠期间保持全电压上电 (复位 0x7FF 全开)' },
+        { hi:2, lo:0, name:'SYSCON_ROM_POWER_UP', acc:'R/W', desc:'强制对应内部 ROM 块在睡眠期间保持上电 (复位 0x7 全开)' }
+      ]
+    };
+  }
+  function regMemSysCache() {
+    return {
+      name:'SYSTEM_CACHE_CONTROL_REG', addr:'0x600C_0048', reset:'0x0000_0005',
+      get:()=>APP.mem.sysCacheCtrl, set:v=>{ APP.mem.sysCacheCtrl = v & 0xF; },
+      fields:[
+        { hi:3, lo:3, name:'SYSTEM_DCACHE_RESET', acc:'R/W', desc:'数据缓存 DCache 复位信号' },
+        { hi:2, lo:2, name:'SYSTEM_DCACHE_CLK_ON', acc:'R/W', desc:'DCache 时钟门控使能 (复位=1)' },
+        { hi:1, lo:1, name:'SYSTEM_ICACHE_RESET', acc:'R/W', desc:'指令缓存 ICache 复位信号' },
+        { hi:0, lo:0, name:'SYSTEM_ICACHE_CLK_ON', acc:'R/W', desc:'ICache 时钟门控使能 (复位=1)' }
+      ]
+    };
+  }
+  function regExtmemDcacheCtrl() {
+    return {
+      name:'EXTMEM_DCACHE_CTRL_REG', addr:'0x600C_4000 (IDF extmem_reg.h)', reset:'0x0000_0000',
+      get:()=>(((APP.mem.dcacheBlkMode & 3) << 3) | ((APP.mem.dcacheKb === 64 ? 1 : 0) << 2) | (APP.mem.dcacheEn & 1)) >>> 0,
+      set:v=>{
+        const sz64 = (v >>> 2) & 1;
+        let blk = Math.min(2, (v >>> 3) & 3);
+        if (sz64 && blk === 0) { blk = 1; setTicker('⚠️ TRM 限制：DCache 设为 64KB 时不支持 16B 块大小，已自动切至 32B 缓存行！'); }
+        APP.mem.dcacheKb = sz64 ? 64 : 32;
+        APP.mem.dcacheBlkMode = blk;
+        APP.mem.dcacheEn = v & 1;
+      },
+      fields:[
+        { hi:4, lo:3, name:'DCACHE_BLOCKSIZE_MODE', acc:'R/W', desc:'缓存行块大小 (64KB 容量时禁止选 0:16B! 见 ESP-IDF soc/extmem_reg.h)', opts:{0:'0: 16 Bytes (仅32KB可用)',1:'1: 32 Bytes',2:'2: 64 Bytes'} },
+        { hi:2, lo:2, name:'DCACHE_SIZE_MODE', acc:'R/W', desc:'DCache 占用 SRAM2 容量：0=32KB, 1=64KB', opts:{0:'0: 32 KB',1:'1: 64 KB'} },
+        { hi:0, lo:0, name:'DCACHE_ENABLE', acc:'R/W', desc:'使能双核共享 DCache (映射 32MB 外部 Flash 数据与 PSRAM)' }
+      ]
+    };
+  }
   window.MEM_UI = {
-    setCache(ic, dc){ APP.mem.icacheKb=ic; APP.mem.dcacheKb=dc; renderAll(); },
+    setCache(ic, dc){ APP.mem.icacheKb=ic; APP.mem.dcacheKb=dc; if (dc===64 && APP.mem.dcacheBlkMode===0) APP.mem.dcacheBlkMode=1; renderAll(); },
     setFilter(t){ APP.mem.periFilter=t; renderAll(); }
   };
 
@@ -1671,7 +1748,7 @@ function selectSection(id) {
       <div class="pitfall-box"><h4>🚨 2 个必知存储器红线</h4>
         1. <b>指令总线 (0x4000_0000+) 读数据必须 4 字节对齐！</b>按字节/半字读 IRAM 会当场触发 LoadStoreError 异常！<br>
         2. <b>TRM p.387 印刷勘误</b>：正文误写 RTC SLOW 为 <code>0x5000_E000</code>，实际以表 4.3-1 为准：<b><code>0x5000_0000 ~ 0x5000_1FFF</code> (8KB)</b>！</div>`,
-    registers:()=>[],
+    registers:()=>[regSysconMemPd(), regSysconMemPu()],
     renderStage(host, tb) {
       const ic = APP.mem.icacheKb, dc = APP.mem.dcacheKb;
       const freeSram = (32 - ic) + 416 + (64 - dc);
@@ -1711,7 +1788,7 @@ function selectSection(id) {
         • <b>Invalidate</b>：丢弃缓存行，<b>不写回 PSRAM！</b>（用于 GDMA 收到 PSRAM 后让 CPU 重读最新数据）<br>
         • <b>Write-Back</b>：<b>唯一真正把脏数据刷回 PSRAM 的操作！</b>（用于 GDMA 发 PSRAM 前刷缓存）<br>
         *(另：ICache 32KB 或 DCache 64KB 时不支持 16B 缓存行，须选 32B/64B 行！)*</div>`,
-    registers:()=>[],
+    registers:()=>[regMemSysCache(), regExtmemDcacheCtrl()],
     renderStage(host, tb) {
       tb.innerHTML = `<span style="color:#4ade80">IBus 窗口: 0x4200_0000~43FF_FFFF (32MB) · DBus 窗口: 0x3C00_0000~3DFF_FFFF (32MB)</span>`;
       host.innerHTML = `<svg viewBox="0 0 820 430">
@@ -1753,8 +1830,8 @@ function selectSection(id) {
   SECTIONS.e4_3 = {
     meta:'TRM 表 4.3-3 全片外设地址空间映射总表 (0x6000_0000 ~ 0x600D_0FFF, p.390)',
     modes:['表 4.3-3 全部 40+ 片上外设精准基址速查表'],
-    guide:()=>`<div class="analogy-card"><h4>📍 大白话：ESP32-S3 所有外设寄存器都在 <code>0x6000_0000 ~ 0x600D_0FFF</code>！</h4>支持实时过滤外设名或地址，点击表格行还能帮你记清模块归属（所有常规外设均按 4KB 对齐，唯独 <b>USB OTG</b> 占 256KB <code>0x6008_0000~0x600B_FFFF</code>）！</div>`,
-    registers:()=>[],
+    guide:()=>`<div class="analogy-card"><h4>📍 大白话：ESP32-S3 所有外设寄存器都在 <code>0x6000_0000 ~ 0x600F_FFFF</code>！</h4>支持实时过滤外设名或地址，点击表格行还能帮你记清模块归属（所有常规外设均按 4KB 对齐，唯独 <b>USB OTG</b> 占 256KB <code>0x6008_0000~0x600B_FFFF</code>，<b>RTC SLOW/FAST</b> 各占 8KB）！</div>`,
+    registers:()=>[regMemSysCache(), regSysconMemPd()],
     renderStage(host, tb) {
       const f = APP.mem.periFilter.trim().toLowerCase();
       tb.innerHTML = `<span style="color:#94a3b8">搜外设/地址:</span><input id="periAddrSearch" class="inline-input" style="width:210px" value="${APP.mem.periFilter}" placeholder="如 UART / SPI / USB / 6003..." oninput="MEM_UI.setFilter(this.value)">`;
@@ -1767,20 +1844,21 @@ function selectSection(id) {
         ['0x6001_4000','4KB','UHCI0','UART GDMA 控制器'],['0x6001_6000','4KB','RMT','红外 / WS2812B 控制器'],
         ['0x6001_7000','4KB','PCNT','4单元脉冲/正交编码器'],['0x6001_9000','4KB','LEDC','8通道 14-bit LED PWM'],
         ['0x6001_E000','4KB','MCPWM0','电机控制 PWM0'],['0x6001_F000','4KB','TIMG0','定时器组0 + MWDT0'],
-        ['0x6002_0000','4KB','TIMG1','定时器组1 + MWDT1'],['0x6002_1000','8KB','RTC SLOW Mem','外设视图 8KB 慢速内存'],
+        ['0x6002_0000','4KB','TIMG1','定时器组1 + MWDT1'],['0x6002_1000','8KB','RTC SLOW Mem','外设总线视图 8KB 慢速内存'],
         ['0x6002_3000','4KB','SYSTIMER','16MHz 52-bit 系统定时器'],['0x6002_4000','4KB','SPI2 (FSPI)','通用 8-bit 高速 SPI2'],
-        ['0x6002_5000','4KB','SPI3','通用 4-bit SPI3'],['0x6002_7000','4KB','I2C1','I2C 控制器1'],
-        ['0x6002_8000','4KB','SDHOST','双卡槽 SD/MMC/SDIO'],['0x6002_B000','4KB','TWAI','CAN 2.0B 双线汽车接口'],
-        ['0x6002_C000','4KB','MCPWM1','电机控制 PWM1'],['0x6002_D000','4KB','I2S1','音频1 (TDM)'],
-        ['0x6002_E000','4KB','UART2','串口2'],['0x6003_507C','4B','RNG_DATA_REG','真随机数读取寄存器'],
-        ['0x6003_8000','4KB','USB_SERIAL_JTAG','原生 USB 串口/JTAG 桥'],['0x6003_A000','4KB','AES','AES-128/256 加速器'],
+        ['0x6002_5000','4KB','SPI3','通用 4-bit SPI3'],['0x6002_6000','4KB','APB_CTRL (SYSCON)','系统与存储器保持电源控制'],
+        ['0x6002_7000','4KB','I2C1','I2C 控制器1'],['0x6002_8000','4KB','SDHOST','双卡槽 SD/MMC/SDIO'],
+        ['0x6002_B000','4KB','TWAI','CAN 2.0B 双线汽车接口'],['0x6002_C000','4KB','MCPWM1','电机控制 PWM1'],
+        ['0x6002_D000','4KB','I2S1','音频1 (TDM)'],['0x6002_E000','4KB','UART2','串口2'],
+        ['0x6003_507C','4B','RNG_DATA_REG','真随机数读取寄存器'],['0x6003_8000','4KB','USB_SERIAL_JTAG','原生 USB 串口/JTAG 桥'],
+        ['0x6003_9000','4KB','USB_WRAP','USB PHY 封装与桥接控制'],['0x6003_A000','4KB','AES','AES-128/256 加速器'],
         ['0x6003_B000','4KB','SHA','SHA-1~512/t 加速器'],['0x6003_C000','4KB','RSA','RSA-4096 加速器'],
         ['0x6003_D000','4KB','DS','硬件隔离数字签名'],['0x6003_E000','4KB','HMAC','HMAC-SHA256 加速器'],
         ['0x6003_F000','4KB','GDMA','5TX+5RX 通用 DMA'],['0x6004_0000','4KB','APB_SARADC','DIG SAR ADC 控制器'],
         ['0x6004_1000','4KB','LCD_CAM','RGB/I8080/DVP 控制器'],['0x6008_0000','256KB','USB OTG','USB 2.0 FS OTG 内核'],
         ['0x600C_0000','4KB','SYSTEM','时钟/双核/外设门控'],['0x600C_1000','4KB','PMS','内存与外设权限控制'],
         ['0x600C_2000','4KB','INTERRUPT','双核中断矩阵 (+800 Core1)'],['0x600C_C000','4KB','XTS_AES','片外 Flash/PSRAM 加解密'],
-        ['0x600D_0000','4KB','WCL','World 安全世界控制器']
+        ['0x600D_0000','4KB','WCL','World 安全世界控制器'],['0x600F_E000','8KB','RTC FAST Mem','CPU 专用 8KB 快速 RTC 内存']
       ].filter(r => !f || r.join(' ').toLowerCase().includes(f));
       host.innerHTML = `<div class="canvas-html-host"><table class="data-table">
         <thead><tr><th>基址</th><th>空间</th><th>外设名称</th><th>核心功能 (表 4.3-3)</th></tr></thead>
@@ -1804,8 +1882,8 @@ function selectSection(id) {
       get:()=>((APP.efuse.blkSel&0xF)<<2), set:v=>{ APP.efuse.blkSel = Math.min(10, (v>>>2)&0xF); if(v&2) setTicker(`🔥 模拟触发烧写 BLOCK${APP.efuse.blkSel} (需 OP_CODE=0x5A5A，BLOCK2~10 仅限烧一次!)`); },
       fields:[
         { hi:5, lo:2, name:'EFUSE_BLK_NUM', acc:'R/W', desc:'目标块号 0~10 (BLOCK0~10)' },
-        { hi:1, lo:1, name:'EFUSE_PGM_CMD', acc:'WT', desc:'写 1 触发烧写 (须 OP_CODE=0x5A5A，硬件自动清 0)' },
-        { hi:0, lo:0, name:'EFUSE_READ_CMD', acc:'WT', desc:'写 1 刷新读寄存器 (⚠️ 会覆写 PGM_DATA0..7!)' }
+        { hi:1, lo:1, name:'EFUSE_PGM_CMD', acc:'R/W/SC', desc:'写 1 触发烧写，软件可轮询读回 0 确认烧写结束 (须 OP_CODE=0x5A5A，硬件自清零)' },
+        { hi:0, lo:0, name:'EFUSE_READ_CMD', acc:'R/W/SC', desc:'写 1 刷新读寄存器，轮询读回 0 完成 (⚠️ 会覆写 PGM_DATA0..7!)' }
       ]
     };
   }
@@ -2012,7 +2090,7 @@ function selectSection(id) {
         <text x="688" y="160" text-anchor="middle" fill="#38bdf8" font-size="12">MCU_SEL = Func${(g.ioMuxCfg>>>12)&7}</text>
         <text x="688" y="188" text-anchor="middle" fill="#4ade80" font-size="11">DRV=${(g.ioMuxCfg>>>10)&3} · IE=${(g.ioMuxCfg>>>9)&1} · WPU=${(g.ioMuxCfg>>>8)&1}</text>
         <text x="688" y="218" text-anchor="middle" fill="${(g.selPin===17||g.selPin===18)?'#f87171':'#94a3b8'}" font-size="11">${(g.selPin===17||g.selPin===18)?'⚠️ 17/18 驱动档位 1/2 互换!':(g.selPin>=33&&g.selPin<=37?'⚠️ Octal 模组内部占用!':'支持开漏/滤波/6种中断')}</text>
-        <text x="688" y="254" text-anchor="middle" class="svg-dim">供电域: ${g.selPin<=21?'VDD3P3_RTC':(g.selPin>=33&&g.selPin<=37?'VDD3P3_CPU/VDD_SPI可选':'VDD3P3_CPU')}</text>
+        <text x="688" y="254" text-anchor="middle" class="svg-dim">供电域: ${g.selPin<=21?'VDD3P3_RTC':(((g.selPin>=33&&g.selPin<=37)||g.selPin>=47)?'VDD3P3_CPU/VDD_SPI可选':'VDD3P3_CPU')}</text>
         <text x="688" y="294" text-anchor="middle" fill="#c084fc" font-size="11">GPIO22~25 不存在 (总计45脚)</text>
 
         <line x1="240" y1="108" x2="292" y2="108" stroke="${isMatrix?'#22c55e':'#475569'}" stroke-width="2.5" class="${isMatrix?'flow-particle':''}"/>
@@ -2045,6 +2123,7 @@ function selectSection(id) {
         ['GPIO22~25', '—', '不存在！', '硬件无此 4 脚，寄存器对应位留空无效', '🚫 不存在'],
         ['GPIO26~32', '无 RTC', 'SPI0/1 主 Flash & Quad PSRAM', '模组内部已连 SPI Flash (SPICS1/HD/WP/CS0/CLK/Q/D)', '🚫 绝对禁区'],
         ['GPIO33~37', '无 RTC', 'Octal Flash/PSRAM (IO4~7, DQS)', '🚨 凡带 8线(Octal) Flash 或 R8 PSRAM 模组，此 5 脚不可用！', '🚫 Octal禁区'],
+        ['GPIO38', '无 RTC', 'FSPIWP / SUBSPIWP / 通用', 'Quad PSRAM 模组常用作普通 IO (如板载 RGB)；双 8线 Flash+PSRAM 时注意核对', '✅ 视模组可用'],
         ['GPIO39~42', '无 RTC', 'JTAG (MTCK/MTDO/MTDI/MTMS)', '默认用 USB-JTAG，若不接外部 JTAG 调试器可当普通 IO', 'ℹ️ JTAG 复用'],
         ['GPIO43~44', '无 RTC', 'UART0 (U0TXD / U0RXD)', '上电默认打印 ROM 启动日志 (RST: TX输出/RX输入上拉)', 'ℹ️ 调试串口'],
         ['GPIO45', '无 RTC', 'Strapping (默认下拉)', '🚨 决定 VDD_SPI 电压！0=3.3V, 1=1.8V，外接上拉会直接变砖！', '🚨 变砖红线'],
@@ -2097,7 +2176,7 @@ function selectSection(id) {
 
   /* ---------- Ch7 复位和时钟 (0x600C_0000 SYSTEM / 0x6000_8000 RTC_CNTL) ---------- */
   APP.clk = {
-    socSel: 1, pllFreqSel: 1, cpuPeriodSel: 2, preDiv: 0, rstLv: 1,
+    socSel: 1, pllFreqSel: 1, cpuPeriodSel: 2, preDiv: 0, waitForceOn: 1, rstLv: 1,
     log: '时钟就绪：XTAL 40MHz → PLL 480MHz → CPU 240MHz，APB_CLK 固定 80MHz，CRYPTO_PWM_CLK 固定 160MHz！'
   };
   function calcClkTree() {
@@ -2117,10 +2196,11 @@ function selectSection(id) {
   }
   function regSysClk() {
     return {
-      name:'SYSTEM_SYSCLK_CONF_REG', addr:'0x600C_0060', reset:'0x0000_0001',
-      get:()=>((APP.clk.socSel&3)<<10)|(APP.clk.preDiv&0x3FF),
+      name:'SYSTEM_SYSCLK_CONF_REG', addr:'0x600C_0060', reset:'0x0000_0001 (XTAL=40→0x0002_8001)',
+      get:()=>((40 << 12) | ((APP.clk.socSel&3)<<10) | (APP.clk.preDiv&0x3FF)) >>> 0,
       set:v=>{ APP.clk.socSel=(v>>>10)&3; if(APP.clk.socSel===3) APP.clk.socSel=0; APP.clk.preDiv=v&0x3FF; },
       fields:[
+        { hi:18, lo:12, name:'CLK_XTAL_FREQ', acc:'RO', desc:'硬件估计/指示外部主晶振频率 (单位 MHz，ESP32-S3 标准为 40 = 0x28)' },
         { hi:11, lo:10, name:'SOC_CLK_SEL', acc:'R/W', desc:'系统主时钟源 (复位默认 0: XTAL/2 = 20MHz；Wi-Fi/BLE 必须选 1: PLL!)', opts:{0:'0: XTAL 40MHz(默认)',1:'1: PLL_CLK(Wi-Fi必选)',2:'2: RC_FAST 17.5MHz'} },
         { hi:9, lo:0, name:'PRE_DIV_CNT', acc:'R/W', desc:'XTAL/RC_FAST 分频系数 ÷(PRE_DIV_CNT+1) (复位=1 → 开机 20MHz)' }
       ]
@@ -2128,11 +2208,12 @@ function selectSection(id) {
   }
   function regCpuPer() {
     return {
-      name:'SYSTEM_CPU_PER_CONF_REG', addr:'0x600C_0010', reset:'0x0000_0004',
-      get:()=>((APP.clk.pllFreqSel&1)<<2)|(APP.clk.cpuPeriodSel&3),
-      set:v=>{ APP.clk.pllFreqSel=(v>>>2)&1; APP.clk.cpuPeriodSel=Math.min(2, v&3); },
+      name:'SYSTEM_CPU_PER_CONF_REG', addr:'0x600C_0010', reset:'0x0000_000C',
+      get:()=>(((APP.clk.waitForceOn&1)<<3) | ((APP.clk.pllFreqSel&1)<<2) | (APP.clk.cpuPeriodSel&3)) >>> 0,
+      set:v=>{ APP.clk.waitForceOn=(v>>>3)&1; APP.clk.pllFreqSel=(v>>>2)&1; APP.clk.cpuPeriodSel=Math.min(2, v&3); },
       fields:[
-        { hi:2, lo:2, name:'PLL_FREQ_SEL', acc:'R/W', desc:'PLL 主频选择 (跑 240MHz 必须设为 1: 480MHz!)', opts:{0:'0: 320 MHz PLL',1:'1: 480 MHz PLL'} },
+        { hi:3, lo:3, name:'CPU_WAIT_MODE_FORCE_ON', acc:'R/W', desc:'WAITI 指令低功耗时钟门控强制保持使能 (复位默认=1，写寄存器请勿误清!)' },
+        { hi:2, lo:2, name:'PLL_FREQ_SEL', acc:'R/W', desc:'PLL 主频选择 (复位=1: 480MHz；跑 240MHz 必须设为 1!)', opts:{0:'0: 320 MHz PLL',1:'1: 480 MHz PLL(默认)'} },
         { hi:1, lo:0, name:'CPUPERIOD_SEL', acc:'R/W', desc:'PLL 模式下 CPU 主频档位 (320MHz 时禁止选 2!)', opts:{0:'0: 80 MHz',1:'1: 160 MHz',2:'2: 240 MHz (仅480M PLL)'} }
       ]
     };
@@ -2143,21 +2224,21 @@ function selectSection(id) {
   };
 
   SECTIONS.e7_1 = {
-    meta:'TRM 7.1 4 级复位架构 (CPU/内核/系统/芯片) 与表 7.1-1 复位源编码',
-    modes:['图 7.1-1 四级复位波及范围 & 表 7.1-1 全部 16 种复位原因'],
+    meta:'TRM 7.1 4 级复位架构 (CPU/内核/系统/芯片) 与表 7.1-1 全部 17 种复位源编码 (p.505)',
+    modes:['图 7.1-1 四级复位波及范围 & 表 7.1-1 全部 17 种复位原因'],
     guide:()=>`
       <div class="analogy-card"><h4>🔄 大白话：ESP32-S3 复位分 4 档“轻重程度”，不是每次重启都会丢内存！</h4>
-        TRM 7.1 明确规定：<b>只有最高级的“芯片复位 (Chip Reset)”会影响片上 SRAM 数据！</b> CPU 复位、内核复位（含 Deep-sleep 唤醒）、系统复位都不会擦除片上 SRAM，且内核复位还完整保留 RTC 域！</div>
-      <div class="pitfall-box"><h4>🔍 死机排查神器</h4>
-        上电后读 <code>RTC_CNTL_RTC_RESET_STATE_REG</code> 里的 <code>PROCPU/APPCPU_RESET_CAUSE</code> 即可一秒定位死因：<code>0x07/08</code>=MWDT看门狗、<code>0x09</code>=RWDT、<code>0x0F</code>=欠压 BOD、<code>0x12</code>=超级看门狗 SWD、<code>0x13</code>=时钟毛刺！</div>`,
+        TRM 7.1 明确规定：<b>只有最高级的“芯片复位 (Chip Reset)”会影响片上 SRAM 数据！</b> CPU 复位、内核复位（含软件系统复位 <code>0x03</code>、Deep-sleep 唤醒 <code>0x05</code>、MWDT/RWDT 内核级 <code>0x07~0x09</code>）、系统复位都不会擦除片上 SRAM，且内核复位还完整保留 RTC 域！</div>
+      <div class="pitfall-box"><h4>🔍 死机排查神器（表 7.1-1 p.505 精确等级）</h4>
+        上电后读 <code>RTC_CNTL_RTC_RESET_STATE_REG (0x6000_8038)</code> 的 <code>RESET_CAUSE_PROCPU/APPCPU</code> 一秒定位死因：<b>内核复位</b>含 <code>0x03</code>(SW_SYS_RST)、<code>0x07/08</code>(MWDT0/1)、<code>0x09</code>(RWDT)；<b>系统复位</b>含 <code>0x0F</code>(BOD 系统/芯片可选)、<code>0x10</code>(RWDT 系统)、<code>0x12</code>(SWD)、<code>0x13</code>(GLITCH 时钟毛刺)；<b>芯片复位</b>为 <code>0x01</code>(上电/BOD芯片/SWD芯片)！</div>`,
     registers:()=>[regSysClk()],
     renderStage(host, tb) {
       const lv = APP.clk.rstLv;
       const lvs = [
-        ['1. CPU 复位', '仅复位 CPU0 或 CPU1 (CPU0 同时复位 PMS)', 'SRAM/RTC/外设全保留', '0x0B/0x0C/0x0D/0x11'],
-        ['2. 内核复位', '复位整个数字系统 (CPU+外设+无线)', 'RTC 域 + 片上 SRAM 保留', '0x05(深睡醒)/0x10/0x14/0x15/0x16'],
-        ['3. 系统复位', '复位整个数字系统 + RTC 域', '片上 SRAM 保留，RTC 归零', '0x03(软复位)/0x07/0x08/0x09/0x12'],
-        ['4. 芯片复位', '全芯片彻底复位 (最高等级)', '⚠️ 唯一影响片上 SRAM 数据!', '0x01(上电)/0x0F(BOD)/0x13(毛刺)']
+        ['1. CPU 复位', '仅复位 CPU0 或 CPU1 (CPU0 同时复位 PMS)', 'SRAM/RTC/外设全保留', '0x0B(MWDT0)/0x0C(软CPU)/0x0D(RWDT)/0x11(MWDT1)'],
+        ['2. 内核复位', '复位除 RTC 外的数字系统 (CPU+外设+无线)', 'RTC 域 + 片上 SRAM 保留', '0x03(软系统)/0x05(深睡)/0x07·08(MWDT)/0x09(RWDT)/0x14~16'],
+        ['3. 系统复位', '复位包含 RTC 在内的整个数字系统', '片上 SRAM 保留，RTC 归零', '0x0F(BOD)/0x10(RWDT系统)/0x12(SWD)/0x13(GLITCH毛刺)'],
+        ['4. 芯片复位', '全芯片彻底复位 (最高等级)', '⚠️ 唯一影响片上 SRAM 数据!', '0x01(上电/BOD芯片/SWD芯片) · 0x0F(BOD配芯片级)']
       ];
       tb.innerHTML = lvs.map((l,i)=>`<button class="mini-btn ${lv===i?'active':''}" onclick="CLK_UI.setRstLv(${i})">${l[0]}</button>`).join('');
       host.innerHTML = `<svg viewBox="0 0 820 430">
@@ -2344,7 +2425,22 @@ function selectSection(id) {
   };
 
   /* ---------- Ch9 中断矩阵 (0x600C_2000 Core0 / +0x800 Core1) ---------- */
-  APP.irq = { core: 0, srcIdx: 34, cpuInt: 19, log: '中断矩阵就绪：0x600C_2000 (Core0) / 0x600C_2800 (Core1)，99 路外设源自由映射至 26 个外部 CPU 中断槽！' };
+  const IRQ_SOURCES = [
+    { idx:16, name:'GPIO_INTR', reg:'GPIO_INTERRUPT_PRO_MAP_REG' },
+    { idx:21, name:'SPI2_INTR', reg:'SPI_INTR_2_MAP_REG' },
+    { idx:24, name:'LCD_CAM_INT', reg:'LCD_CAM_INT_MAP_REG' },
+    { idx:25, name:'I2S0_INT', reg:'I2S0_INT_MAP_REG' },
+    { idx:27, name:'UART0_INTR', reg:'UART_INTR_MAP_REG' },
+    { idx:35, name:'LEDC_INT', reg:'LEDC_INT_MAP_REG' },
+    { idx:37, name:'TWAI_INT', reg:'TWAI_INT_MAP_REG' },
+    { idx:38, name:'USB_INTR', reg:'USB_INTR_MAP_REG' },
+    { idx:40, name:'RMT_INTR', reg:'RMT_INTR_MAP_REG' },
+    { idx:42, name:'I2C_EXT0_INTR', reg:'I2C_EXT0_INTR_MAP_REG' },
+    { idx:50, name:'TG0_T0_INT', reg:'TG_T0_INT_MAP_REG' },
+    { idx:57, name:'SYSTIMER_T0', reg:'SYSTIMER_TARGET0_INT_MAP_REG' },
+    { idx:66, name:'DMA_IN_CH0', reg:'DMA_IN_CH0_INT_MAP_REG' }
+  ];
+  APP.irq = { core: 0, srcIdx: 27, cpuInt: 19, log: '中断矩阵就绪：0x600C_2000 (Core0) / 0x600C_2800 (Core1)，99 路外设源自由映射至 26 个外部 CPU 中断槽！' };
   const CPU_INT_META = {
     0:'Level 优先级1',1:'Level 优先级1',2:'Level 优先级1',3:'Level 优先级1',4:'Level 优先级1',5:'Level 优先级1',
     6:'🔒 内部 Timer0(Pri1)',7:'🔒 内部 SW(Pri1)',8:'Level 优先级1',9:'Level 优先级1',10:'Edge 优先级1',11:'🔒 内部 Profiling(Pri3)',
@@ -2355,15 +2451,17 @@ function selectSection(id) {
   };
   function regIrqMap() {
     const base = APP.irq.core === 0 ? 0x600C2000 : 0x600C2800;
+    const meta = IRQ_SOURCES.find(s => s.idx === APP.irq.srcIdx) || IRQ_SOURCES[4];
     return {
-      name:`INTERRUPT_CORE${APP.irq.core}_SRC${APP.irq.srcIdx}_MAP_REG`,
-      addr: hex(base + APP.irq.srcIdx*4, 8), reset:'0x0000_0010 (16=禁用)',
+      name:`INTERRUPT_CORE${APP.irq.core}_${meta.reg}`,
+      addr: hex(base + meta.idx*4, 8), reset:'0x0000_0010 (16=禁用)',
       get:()=>APP.irq.cpuInt & 0x1F, set:v=>{ APP.irq.cpuInt = v & 0x1F; },
-      fields:[{ hi:4, lo:0, name:'MAP_NUM[4:0]', acc:'R/W', desc:'映射目标 CPU 中断号 0~31 (写入内部槽 6/7/11/15/16/29 等价于关闭此外设中断！)' }]
+      fields:[{ hi:4, lo:0, name:'MAP_NUM[4:0]', acc:'R/W', desc:`外设源 #${meta.idx} (${meta.name}) 映射目标 CPU 中断槽 0~31 (写入内部槽 6/7/11/15/16/29 等价于关闭此外设中断！)` }]
     };
   }
   window.IRQ_UI = {
     setCore(c){ APP.irq.core=c; renderAll(); },
+    setSrc(idx){ APP.irq.srcIdx=+idx; renderAll(); },
     setCpuInt(n){ APP.irq.cpuInt=n; renderAll(); }
   };
   SECTIONS.e9_1 = {
@@ -2380,14 +2478,16 @@ function selectSection(id) {
     renderStage(host, tb) {
       const q = APP.irq;
       const isInternal = [6,7,11,15,16,29].includes(q.cpuInt);
-      tb.innerHTML = `<button class="mini-btn ${q.core===0?'active':''}" onclick="IRQ_UI.setCore(0)">Core 0 (PRO_CPU · 0x600C_2000)</button>` +
-        `<button class="mini-btn ${q.core===1?'active':''}" onclick="IRQ_UI.setCore(1)">Core 1 (APP_CPU · 0x600C_2800)</button>` +
-        `<button class="mini-btn" onclick="IRQ_UI.setCpuInt(19)">Level Pri2 (槽19)</button>` +
-        `<button class="mini-btn" onclick="IRQ_UI.setCpuInt(26)">Level Pri5 (槽26)</button>` +
-        `<button class="mini-btn tone-danger" onclick="IRQ_UI.setCpuInt(14)">🔥 NMI (槽14)</button>` +
-        `<button class="mini-btn" onclick="IRQ_UI.setCpuInt(16)">🔇 断开 (复位槽16)</button>`;
+      const curSrc = IRQ_SOURCES.find(s => s.idx === q.srcIdx) || IRQ_SOURCES[4];
+      tb.innerHTML = `<select class="chip-select" onchange="IRQ_UI.setSrc(this.value)">${IRQ_SOURCES.map(s=>`<option value="${s.idx}" ${s.idx===q.srcIdx?'selected':''}>#${s.idx} ${s.name}</option>`).join('')}</select>` +
+        `<button class="mini-btn ${q.core===0?'active':''}" onclick="IRQ_UI.setCore(0)">Core 0 (0x600C_2000)</button>` +
+        `<button class="mini-btn ${q.core===1?'active':''}" onclick="IRQ_UI.setCore(1)">Core 1 (+0x800)</button>` +
+        `<button class="mini-btn" onclick="IRQ_UI.setCpuInt(19)">Pri2(槽19)</button>` +
+        `<button class="mini-btn" onclick="IRQ_UI.setCpuInt(26)">Pri5(槽26)</button>` +
+        `<button class="mini-btn tone-danger" onclick="IRQ_UI.setCpuInt(14)">🔥 NMI(槽14)</button>` +
+        `<button class="mini-btn" onclick="IRQ_UI.setCpuInt(16)">🔇 禁用(槽16)</button>`;
       host.innerHTML = `<svg viewBox="0 0 820 430">
-        <text x="410" y="24" text-anchor="middle" fill="#f8fafc" font-weight="800" font-size="14">图 9.2-1 中断矩阵：99 外设源 → Core${q.core} 槽 #${q.cpuInt} (${CPU_INT_META[q.cpuInt]})</text>
+        <text x="410" y="24" text-anchor="middle" fill="#f8fafc" font-weight="800" font-size="14">图 9.2-1 中断矩阵：源 #${curSrc.idx} (${curSrc.name}) → Core${q.core} 槽 #${q.cpuInt} (${CPU_INT_META[q.cpuInt]})</text>
         <rect x="24" y="54" width="224" height="174" rx="9" class="svg-box" stroke="#06b6d4"/>
         <text x="136" y="82" text-anchor="middle" fill="#38bdf8" font-weight="800" font-size="13">99 路外部中断源 (0~98)</text>
         <text x="136" y="112" text-anchor="middle" fill="#e2e8f0" font-size="11">Wi-Fi / BLE / GPIO / UART0~2</text>
@@ -2422,23 +2522,28 @@ function selectSection(id) {
 
   /* ---------- Ch10 低功耗管理 RTC_CNTL (0x6000_8000) ---------- */
   APP.pmu = {
-    mode: 0, // 0:Active, 1:Modem, 2:Light, 3:Deep, 4:Hibernation
-    bodReg: 0x43FF0010, // ENA=1, RST_ENA=0(复位默认!), RST_SEL=0(Chip)
-    wkMask: 0x000C, // GPIO(0x4) + RTC_TIMER(0x8)
+    mode: 0, // 0:Active, 1:Modem, 2:Light, 3:Deep, 4:Hibernation(Deep子配置)
+    bodReg: 0x43FF0010, // ENA=1, RST_WAIT=0x3FF, RST_ENA=0, INT_WAIT=1
+    wkMask: 0x000C, // GPIO(0x4) + RTC_TIMER(0x8) -> 0x0006_0000
+    retCtrl: 0x00000000,
     retDma: true, rtcStub: false,
-    log: 'RTC_CNTL 就绪：0x6000_8000，支持 Active / Modem / Light / Deep / Hibernation 5 档功耗模式与 Retention DMA！'
+    log: 'RTC_CNTL 就绪：0x6000_8000，支持表 10.4-2 四大预设功耗模式 (+Hibernation 极限子配置) 与 Retention DMA！'
   };
   function regBod() {
     return {
-      name:'RTC_CNTL_RTC_BROWN_OUT_REG', addr:'0x6000_80E8', reset:'ENA=1, RST_ENA=0!',
+      name:'RTC_CNTL_RTC_BROWN_OUT_REG', addr:'0x6000_80E8', reset:'0x43FF_0010',
       get:()=>APP.pmu.bodReg, set:v=>{ APP.pmu.bodReg = v >>> 0; },
       fields:[
-        { hi:31, lo:31, name:'BROWN_OUT_DET', acc:'RO', desc:'欠压实时检测标志' },
+        { hi:31, lo:31, name:'BROWN_OUT_DET', acc:'RO', desc:'欠压实时检测输出标志' },
         { hi:30, lo:30, name:'BROWN_OUT_ENA', acc:'R/W', desc:'欠压检测器使能 (复位=1)' },
+        { hi:29, lo:29, name:'BROWN_OUT_CNT_CLR', acc:'WO', desc:'写 1 清零欠压等待计数器' },
+        { hi:28, lo:28, name:'BROWN_OUT_ANA_RST_EN', acc:'R/W', desc:'使能模拟侧欠压直接复位 (复位=0)' },
         { hi:27, lo:27, name:'BROWN_OUT_RST_SEL', acc:'R/W', desc:'欠压复位等级 (p.550 实为 0=芯片复位, 1=系统复位；p.594文字有勘误!)', opts:{0:'0: 芯片复位(p.550)',1:'1: 系统复位'} },
         { hi:26, lo:26, name:'BROWN_OUT_RST_ENA', acc:'R/W', desc:'⚠️ 复位默认=0！必须置 1 欠压时才会真正复位保护 Flash！', opts:{0:'0: 仅告警不复位(默认!)',1:'1: 欠压自动复位'} },
-        { hi:15, lo:15, name:'PD_RF_ENA', acc:'R/W', desc:'欠压时优先关断 RF 射频降低电流跌落' },
-        { hi:14, lo:14, name:'CLOSE_FLASH_ENA', acc:'R/W', desc:'欠压时挂起 Flash 防止写坏固件' }
+        { hi:25, lo:16, name:'BROWN_OUT_RST_WAIT', acc:'R/W', desc:'欠压复位等待 RTC_FAST 周期数 (复位 0x3FF)' },
+        { hi:15, lo:15, name:'PD_RF_ENA', acc:'R/W', desc:'欠压时自动关闭 RF 射频降低电流跌落' },
+        { hi:14, lo:14, name:'CLOSE_FLASH_ENA', acc:'R/W', desc:'欠压时自动挂起 Flash (SPI_FLASH_SUS) 防止写坏固件' },
+        { hi:13, lo:4, name:'BROWN_OUT_INT_WAIT', acc:'R/W', desc:'触发欠压中断等待周期数 (复位 0x1)' }
       ]
     };
   }
@@ -2448,7 +2553,19 @@ function selectSection(id) {
       get:()=>((APP.pmu.wkMask & 0x1FFFF) << 15) >>> 0,
       set:v=>{ APP.pmu.wkMask = (v >>> 15) & 0x1FFFF; },
       fields:[
-        { hi:31, lo:15, name:'RTC_WAKEUP_ENA', acc:'R/W', desc:'17-bit 唤醒源掩码 (b15:EXT0, b16:EXT1, b17:GPIO[仅浅睡], b18:TIMER, b21:UART0, b23:TOUCH, b24:ULP, b26:COCPU)' }
+        { hi:31, lo:15, name:'RTC_WAKEUP_ENA', acc:'R/W', desc:'17-bit 唤醒源掩码 (复位 0xC=GPIO+TIMER；0x1:EXT0, 0x2:EXT1, 0x4:GPIO, 0x8:TIMER, 0x80:UART0, 0x200:TOUCH, 0x400:ULP, 0x800:COCPU, 0x1000:XTAL32K)' }
+      ]
+    };
+  }
+  function regRetentionCtrl() {
+    return {
+      name:'RTC_CNTL_RETENTION_CTRL_REG', addr:'0x6000_8140', reset:'0x0000_0000',
+      get:()=>((APP.pmu.retDma ? (1<<27) : 0) | (APP.pmu.retCtrl & ~(1<<27))) >>> 0,
+      set:v=>{ APP.pmu.retCtrl = v >>> 0; APP.pmu.retDma = !!((v >>> 27) & 1); },
+      fields:[
+        { hi:27, lo:27, name:'RETENTION_EN', acc:'R/W', desc:'使能 Retention DMA 在 Light-sleep 断电 CPU 前自动备份 432 字 CPU 寄存器至 SRAM Block 2~8!' },
+        { hi:26, lo:20, name:'RETENTION_WAIT', acc:'R/W', desc:'Retention 保持切换等待周期数' },
+        { hi:18, lo:18, name:'RETENTION_CLK_SEL', acc:'R/W', desc:'Retention 时钟源选择' }
       ]
     };
   }
@@ -2498,22 +2615,23 @@ function selectSection(id) {
   };
 
   SECTIONS.e10_2 = {
-    meta:'TRM 10.4 五大功耗模式 (Active ~ Hibernation) 与表 10.4-3 唤醒源矩阵',
-    modes:['五大功耗模式电源域开关矩阵 & 唤醒源兼容性'],
+    meta:'TRM 10.4 四大预设功耗模式 (+Hibernation 子配置) 与表 10.4-3 唤醒源矩阵 (p.551)',
+    modes:['表 10.4-2 四大预设模式 (+Hibernation) & 表 10.4-3 唤醒源兼容性'],
     guide:()=>`
       <div class="analogy-card"><h4>💤 大白话：从“全速冲刺”到“冬眠只留一块机械表”，电流差 10,000 倍！</h4>
-        • <b>Modem-sleep</b>：关射频保 CPU；<br>• <b>Light-sleep</b>：停 CPU 保 SRAM，醒来从断点原地继续跑；<br>• <b>Deep-sleep</b>：主数字域彻底断电，只留 RTC/ULP，醒来重走 Boot；<br>• <b>Hibernation</b>：Deep-sleep 下把 RTC 外设和 RTC 内存全关，只留 RTC 定时器或 EXT0，极限省电！</div>
-      <div class="pitfall-box"><h4>⚠️ 唤醒源踩坑</h4>
-        普通数字 <b>GPIO / UART0 / UART1</b> 唤醒<b>仅在 Light-sleep 有效</b>；Deep-sleep 必须用 <b>EXT0 / EXT1 (仅限 RTC_GPIO0~21!) / RTC_TIMER / TOUCH / ULP</b>！</div>`,
+        TRM 表 10.4-2 定义了 4 大预设功耗模式：<b>Active</b>、<b>Modem-sleep</b>（关射频保 CPU）、<b>Light-sleep</b>（停 CPU 保 SRAM，原地恢复）、<b>Deep-sleep</b>（主数字域彻底断电，只留 RTC/ULP）；若在 Deep-sleep 下进一步关断 RTC 外设与 RTC Fast/Slow 内存即进入极限省电 <b>Hibernation 子配置</b>！</div>
+      <div class="pitfall-box"><h4>⚠️ 表 10.4-3 (p.552) 唤醒源踩坑红线</h4>
+        1. <b>Hibernation 关断了 RTC 外设，此时 <code>EXT0</code> 无法工作！</b>在 RTC 外设断电时，仅有 <b><code>RTC_TIMER (0x8)</code>、<code>EXT1 (0x2)</code>、<code>XTAL_32K (0x1000)</code></b> 能唤醒芯片！<br>
+        2. 数字 GPIO26~48 与 <code>UART0/1</code> 仅限 Light-sleep 唤醒；Deep-sleep 必须用 RTC_GPIO0~21 (<code>EXT0 / EXT1 / RTC GPIO</code>)、<code>RTC_TIMER</code>、<code>TOUCH</code> 或 <code>ULP</code>！</div>`,
     registers:()=>[regWakeup()],
     renderStage(host, tb) {
       const m = APP.pmu.mode;
       const modes = [
         ['Active 全速', 'ON', 'ON', 'ON', 'ON', '~90~240 mA', '全外设 & Wi-Fi/BLE 全速运行'],
         ['Modem-sleep', 'ON', 'OFF', 'ON', 'ON', '~20~40 mA', 'CPU 正常运行，Wi-Fi/BLE 射频在 Beacon 间隙关断'],
-        ['Light-sleep', '门控/降压', 'OFF', 'ON (保持)', 'ON', '~0.24 mA', 'SRAM 保持，GPIO/UART/Timer 唤醒后从断点无缝继续!'],
+        ['Light-sleep', '门控/可断CPU', 'OFF', 'ON (保持)', 'ON', '~0.24 mA', 'SRAM 保持，GPIO/UART/Timer 唤醒后从断点无缝继续!'],
         ['Deep-sleep', 'OFF 断电', 'OFF', 'OFF (丢数据)', 'ON (含ULP)', '~7~8 μA', '主 CPU/SRAM 断电，仅 RTC/ULP 值守，唤醒重跑 Boot'],
-        ['Hibernation', 'OFF 断电', 'OFF', 'OFF', '仅定时器', '~5 μA', 'Deep-sleep + 关闭 RTC 外设/Fast/Slow 内存，极限休眠']
+        ['Hibernation(子模式)', 'OFF 断电', 'OFF', 'OFF', '仅Timer/EXT1', '~5 μA', 'Deep-sleep 关 RTC 外设+内存：仅 TIMER/EXT1/XTAL32K 可唤醒(无EXT0!)']
       ];
       tb.innerHTML = modes.map((x,i)=>`<button class="mini-btn ${m===i?'active':''}" onclick="PMU_UI.setMode(${i})">${x[0]}</button>`).join('');
       const cur = modes[m];
@@ -2527,42 +2645,51 @@ function selectSection(id) {
         }).join('')}
         <rect x="24" y="184" width="772" height="72" rx="9" fill="#0b1120" stroke="#06b6d4"/>
         <text x="44" y="214" fill="#38bdf8" font-weight="800" font-size="13">典型整机功耗: ${cur[5]} — ${cur[6]}</text>
-        <text x="44" y="240" class="svg-dim">当前唤醒源掩码 RTC_WAKEUP_ENA = ${hex(APP.pmu.wkMask,5)} (右侧可编辑 bit 31:15)</text>
+        <text x="44" y="240" class="svg-dim">当前唤醒源掩码 RTC_WAKEUP_ENA = ${hex(APP.pmu.wkMask,5)} (复位默认 0xC = GPIO | RTC_TIMER)</text>
         <rect x="24" y="274" width="772" height="132" rx="9" fill="#162033" stroke="#334155"/>
-        <text x="44" y="302" fill="#fbbf24" font-weight="800" font-size="12">表 10.4-3 核心唤醒源兼容性速查：</text>
-        <text x="44" y="332" fill="#4ade80" font-size="11">• 全睡眠通用 (Light+Deep)：RTC_TIMER · EXT0/1 (仅 GPIO0~21) · TOUCH · ULP-FSM/RISC-V · XTAL_DEAD</text>
-        <text x="44" y="362" fill="#fbbf24" font-size="12">• 仅 Light-sleep 可用：任意数字 GPIO · UART0 / UART1 RX 边沿 · Wi-Fi MAC · Bluetooth · USB</text>
-        <text x="44" y="390" class="svg-dim">• 拒绝睡眠机制 (10.4.5)：若进入休眠瞬间已有待处理唤醒信号，PMU 自动置位 SLP_REJECT=1 取消休眠防死锁！</text>
+        <text x="44" y="302" fill="#fbbf24" font-weight="800" font-size="12">表 10.4-3 (p.552) 唤醒源兼容性精校速查：</text>
+        <text x="44" y="332" fill="#4ade80" font-size="11">• Deep-sleep (RTC外设开)：TIMER(0x8) · EXT0(0x1)/EXT1(0x2)/RTC_GPIO(0x4) · TOUCH(0x200) · ULP · XTAL_32K</text>
+        <text x="44" y="362" fill="#f87171" font-size="11.5">• Hibernation (RTC外设关)：🚨 EXT0 失效！仅限 EXT1(0x2) · RTC_TIMER(0x8) · XTAL_32K(0x1000) 三者可唤醒！</text>
+        <text x="44" y="390" class="svg-dim">• 仅 Light-sleep 可用：普通数字 GPIO · UART0/UART1 · Wi-Fi MAC · BT · USB；拒绝睡眠位防临界区死锁！</text>
       </svg>`;
     }
   };
+  STEP_HANDLERS.e10_2 = () => { APP.pmu.mode = (APP.pmu.mode + 1) % 5; renderAll(); return true; };
 
   SECTIONS.e10_3 = {
-    meta:'TRM 10.5~10.6 Retention DMA 寄存器硬件保持 & RTC Boot Stub 极速启动',
-    modes:['Retention DMA 无感恢复 & RTC Fast Memory 跳 Flash 极速唤醒'],
+    meta:'TRM 10.5~10.6 Retention DMA (432字 CPU 现场备份) & 双路径 RTC Boot 极速唤醒 (p.554)',
+    modes:['Retention DMA (432 words → SRAM Blk 2~8) & 图 10.6-1 两种 RTC Boot'],
     guide:()=>`
-      <div class="analogy-card"><h4>⚡ 大白话：两招“秒醒黑科技”——不用重初始化外设，也不用等 Flash 唤醒！</h4>
-        1. <b>Retention DMA (10.5)</b>：进 Light-sleep 断电数字域前，硬件 DMA 自动把 CPU/外设寄存器快照存进 SRAM，醒来瞬间硬件自动灌回寄存器！<br>
-        2. <b>RTC Boot Stub (10.6)</b>：Deep-sleep 唤醒时，若 <code>RTC_STORE6</code> 指向 RTC Fast Memory 里的唤醒短代码且 <code>RTC_STORE7</code> 校验和匹配，ROM <b>直接跳转运行，完全不初始化 SPI Flash</b>，唤醒耗时压到毫秒级以内！</div>`,
-    registers:()=>[regWakeup(), regBod()],
+      <div class="analogy-card"><h4>⚡ 大白话：两招“秒醒黑科技”——浅睡敢断 CPU 电、深睡不用等 SPI Flash 启动！</h4>
+        1. <b>Retention DMA (10.5 p.554)</b>：进 Light-sleep 断电 CPU 前，硬件 DMA 自动把 <b>CPU 寄存器 (428 字) + 配置 (4 字) = 共 432 字</b>（128-bit 宽、4 字对齐）备份进<b>保持态内部 SRAM Block 2~8</b>，醒来自动灌回 CPU（注：仅备份 CPU 核，不含通用数字外设！）。<br>
+        2. <b>RTC Boot 两条极速唤醒路径 (10.6 图 10.6-1 p.556)</b>：<br>
+        • <b>路径 A (RTC Slow Mem <code>0x5000_0000</code>)</b>：置 <code>PROCPU_STAT_VECTOR_SEL = 0</code>，CPU 复位直接从 <code>0x5000_0000</code> 取指，连 ROM 都跳过！<br>
+        • <b>路径 B (RTC Fast Mem <code>0x600F_E000</code> Stub)</b>：保持 <code>STAT_VECTOR_SEL = 1</code>，ROM 校验 <code>RTC_STORE7</code> (Fast Mem CRC) 通过后直跳 <code>RTC_STORE6</code> 入口，免初始化 SPI Flash！</div>`,
+    registers:()=>[regRetentionCtrl(), regWakeup(), regBod()],
     renderStage(host, tb) {
-      tb.innerHTML = `<button class="mini-btn ${APP.pmu.retDma?'active':''}" onclick="PMU_UI.toggle('retDma')">Retention DMA: ${APP.pmu.retDma?'开':'关'}</button>` +
-        `<button class="mini-btn ${APP.pmu.rtcStub?'active':''}" onclick="PMU_UI.toggle('rtcStub')">RTC Boot Stub: ${APP.pmu.rtcStub?'跳过Flash极速醒!':'常规Flash启动'}</button>`;
+      tb.innerHTML = `<button class="mini-btn ${APP.pmu.retDma?'active':''}" onclick="PMU_UI.toggle('retDma')">Retention DMA: ${APP.pmu.retDma?'开 (备份432字CPU现场)':'关'}</button>` +
+        `<button class="mini-btn ${APP.pmu.rtcStub?'active':''}" onclick="PMU_UI.toggle('rtcStub')">RTC Boot: ${APP.pmu.rtcStub?'跳过SPI Flash极速醒!':'常规SPI Flash启动'}</button>`;
       host.innerHTML = `<svg viewBox="0 0 820 430">
-        <text x="410" y="24" text-anchor="middle" fill="#f8fafc" font-weight="800" font-size="14">Retention DMA (浅睡断电保持) &amp; RTC Boot Stub (深睡跳过 Flash 启动)</text>
-        <rect x="24" y="54" width="772" height="162" rx="9" fill="#162033" stroke="${APP.pmu.retDma?'#22c55e':'#475569'}" stroke-width="2"/>
-        <text x="44" y="84" fill="#4ade80" font-weight="800" font-size="13">1. Retention DMA (Light-sleep 深度降功耗利器)</text>
-        <text x="44" y="118" fill="#f8fafc" font-family="var(--font-mono)" font-size="12.5">休眠前: 数字外设/CPU 寄存器 ──▶ Retention DMA ──▶ 保持态 SRAM</text>
-        <text x="44" y="148" fill="#38bdf8" font-family="var(--font-mono)" font-size="12.5">唤醒后: 保持态 SRAM ──▶ Retention DMA ──▶ 自动还原寄存器现场!</text>
-        <text x="44" y="186" class="svg-dim">允许在 Light-sleep 中直接关闭数字系统电源（省掉漏电流），且软件无需重写外设初始化代码！</text>
+        <text x="410" y="24" text-anchor="middle" fill="#f8fafc" font-weight="800" font-size="14">Retention DMA (432 字 CPU 现场保持) &amp; 图 10.6-1 双路径 RTC Boot 极速启动</text>
+        <rect x="24" y="54" width="772" height="158" rx="9" fill="#162033" stroke="${APP.pmu.retDma?'#22c55e':'#475569'}" stroke-width="2"/>
+        <text x="44" y="84" fill="#4ade80" font-weight="800" font-size="13">1. Retention DMA (TRM 10.5 p.554 · RTC_CNTL_RETENTION_CTRL_REG @ 0x6000_8140)</text>
+        <text x="44" y="116" fill="#f8fafc" font-family="var(--font-mono)" font-size="12">休眠前: CPU 现场 (428字寄存器 + 4字配置 = 432 words) ──▶ 128b DMA ──▶ 内部 SRAM Block 2~8</text>
+        <text x="44" y="146" fill="#38bdf8" font-family="var(--font-mono)" font-size="12">唤醒后: 内部 SRAM Block 2~8 (4字对齐起始地址) ──▶ Retention DMA ──▶ 自动恢复 CPU 现场!</text>
+        <text x="44" y="180" class="svg-dim">允许在 Light-sleep 中直接关闭 CPU 电源省漏电（注：仅备份双核 CPU 寄存器，不备份通用外设寄存器）！</text>
 
-        <rect x="24" y="238" width="772" height="168" rx="9" fill="#0b1120" stroke="${APP.pmu.rtcStub?'#a855f7':'#06b6d4'}" stroke-width="2"/>
-        <text x="44" y="268" fill="#c084fc" font-weight="800" font-size="13">2. 图 10.6-1 Deep-sleep 唤醒启动分流：${APP.pmu.rtcStub?'⚡ 命中 RTC Boot Stub (不启 SPI Flash!)':'常规 SPI Bootloader 启动'}</text>
-        <text x="44" y="302" fill="#e2e8f0" font-size="12">Deep-sleep 醒来 → ROM 检查 <tspan fill="#fbbf24" font-family="var(--font-mono)">RTC_STORE6 (入口地址)</tspan> 与 <tspan fill="#fbbf24" font-family="var(--font-mono)">RTC_STORE7 (CRC 校验)</tspan>：</text>
-        <text x="44" y="334" fill="#4ade80" font-size="11">• 校验通过 → 跳至 8KB RTC Fast Mem (0x600F_E000 / 0x5000_0000) 运行 Stub，免启 Flash 直接再睡！</text>
-        <text x="44" y="366" class="svg-dim">• 校验未设/失败 → 上电初始化 SPI Flash → 载入二级 Bootloader → 启动完整 FreeRTOS 应用。</text>
+        <rect x="24" y="232" width="772" height="174" rx="9" fill="#0b1120" stroke="${APP.pmu.rtcStub?'#a855f7':'#06b6d4'}" stroke-width="2"/>
+        <text x="44" y="262" fill="#c084fc" font-weight="800" font-size="13">2. 图 10.6-1 Deep-sleep 唤醒双路径 RTC Boot：${APP.pmu.rtcStub?'⚡ 启用免 SPI Flash 极速唤醒':'常规 SPI Flash 二级引导'}</text>
+        <text x="44" y="296" fill="#4ade80" font-size="11.5">• 路径 A (STAT_VECTOR_SEL=0)：CPU 跳过 ROM (0x4000_0400)，复位直接从 8KB RTC Slow Mem (0x5000_0000) 执行！</text>
+        <text x="44" y="328" fill="#38bdf8" font-size="11">• 路径 B (STAT_VECTOR_SEL=1 + Stub)：ROM 校验 RTC_STORE7(CRC) 通过后直跳 RTC_STORE6 (0x600F_E000)！</text>
+        <text x="44" y="360" class="svg-dim">• 常规路径：STAT_VECTOR_SEL=1 且未设/未过 CRC → 上电初始化外部 SPI Flash → 载入二级 Bootloader 启动完整应用。</text>
       </svg>`;
     }
+  };
+  STEP_HANDLERS.e8_1 = () => {
+    const cur = (APP.boot.gpio0 << 1) | APP.boot.gpio46;
+    const nxt = cur >= 2 ? [0,0] : cur === 0 ? [0,1] : [1,0];
+    APP.boot.gpio0 = nxt[0]; APP.boot.gpio46 = nxt[1];
+    renderAll(); return true;
   };
 })();
 </script>
@@ -3066,7 +3193,7 @@ function selectSection(id) {
       <div class="analogy-card"><h4>🏰 大白话：芯片里的“双世界门禁卡系统”，哪怕业务代码被黑客攻破也碰不到密钥区！</h4>
         <b>PMS (<code>0x600C_1000</code>)</b> 把 CPU 和外设访问划成 <b>World0 (安全世界)</b> 和 <b>World1 (非安全世界)</b>：给片内 <b>ROM / SRAM0 / SRAM1 (5条 256B 对齐分割线切出 3 指令+3 数据区) / SRAM2 / RTC FAST &amp; SLOW</b> 以及每一个外设单独发 <b>X/W/R</b> 门禁卡（复位默认全放行）。</div>
       <div class="pitfall-box"><h4>🛡️ 非法越权访问的硬件反制</h4>
-        一旦 World1 越界读写安全区，硬件会直接<b>丢弃写操作、片内返回 <code>0</code>（片外返回 <code>0xdeadbeaf</code>）</b>，同时立刻拉起 <b><code>VIOLATE_INTR</code></b> 告警中断并记录违规 PC 地址！</div>`,
+        一旦 World1 越界读写安全区，硬件会直接<b>丢弃写操作、片内返回 <code>0</code>（片外返回 <code>0xdeadbeaf</code>）</b>，同时立刻拉起 <b><code>VIOLATE_INTR</code></b> 告警中断并记录违规访问的<b>目标地址、读写类型与字节使能</b>！</div>`,
     registers:()=>[regPmsIram1()],
     renderStage(host, tb) {
       const p = APP.pms;
@@ -3143,32 +3270,34 @@ function selectSection(id) {
 
   /* ---------- Ch16 WCL World 控制器 (0x600D_0000) ---------- */
   APP.wcl = {
-    curWorld: 0, armed: false, entryId: 1, nmiMask: 0,
+    curWorld: 0, armed: false, entryId: 1, fromWorld: 0, currentFlag: 0, nmiMask: 0,
     log: 'WCL 就绪：0x600D_0000，World0→World1 靠预设 TRIGGER_ADDR 精准触发；World1→World0 仅能经由异常/中断入口！'
   };
   function regWclPrep() {
     return {
       name:'WCL_CORE_0_World_PREPARE_REG', addr:'0x600D_0144', reset:'0x0000_0000',
       get:()=>APP.wcl.curWorld === 0 ? 2 : 1,
-      set:v=>{ if ((v&3)===2) { APP.wcl.armed = true; setTicker('✅ 已写 PREPARE=2 (World1) + UPDATE=1 上膛！待 CPU 取指到 TRIGGER_ADDR 瞬间原子切换！'); } },
-      fields:[{ hi:1, lo:0, name:'WORLD_PREPARE', acc:'R/W', desc:'待切换的目标世界编码：1=World0(安全), 2=World1(非安全)', opts:{1:'1: World0 (安全)',2:'2: World1 (非安全)'} }]
+      set:v=>{ if ((v&3)===2) { APP.wcl.armed = true; setTicker('✅ 已写 PREPARE=2 (World1) + WCL_CORE_0_World_UPDATE_REG (0x600D_0148) 任意值上膛！待取指到 TRIGGER_ADDR 瞬间切换！'); } },
+      fields:[{ hi:1, lo:0, name:'WORLD_PREPARE', acc:'R/W', desc:'待切换目标世界编码：1=World0(安全), 2=World1(非安全)；写完须向 World_UPDATE_REG(+0x148) 写任意值确认', opts:{1:'1: World0 (安全)',2:'2: World1 (非安全)'} }]
     };
   }
   function regWclStat1() {
     return {
-      name:'WCL_CORE_0_STATUSTABLE1_REG', addr:'0x600D_0080', reset:'0x0000_0001',
-      get:()=>((APP.wcl.curWorld === 0 ? 1 : 2) << 1) | 1, set:()=>{},
+      name:'WCL_CORE_0_STATUSTABLE1_REG', addr:'0x600D_0080', reset:'0x0000_0000',
+      get:()=>(((APP.wcl.currentFlag & 1) << 5) | ((APP.wcl.entryId & 0xF) << 1) | (APP.wcl.fromWorld & 1)) >>> 0,
+      set:v=>{ APP.wcl.currentFlag = (v >>> 5) & 1; APP.wcl.entryId = (v >>> 1) & 0xF; APP.wcl.fromWorld = v & 1; },
       fields:[
-        { hi:4, lo:1, name:'FROM_WORLD_1', acc:'R/W', desc:'记录进入此中断入口前 CPU 所处的世界 (用于嵌套中断精准返回原世界!)' },
-        { hi:0, lo:0, name:'CURRENT_1', acc:'R/W', desc:'1=当前处于该记录表层级 (共 13 张表覆盖完整嵌套深度!)' }
+        { hi:5, lo:5, name:'CURRENT_1', acc:'R/W', desc:'1=当前处于该记录表层级 (共 13 张表 0x600D_0080~00B0，复位全 0x0!)' },
+        { hi:4, lo:1, name:'FROM_ENTRY_1', acc:'R/W', desc:'记录进入本层前来自哪一个中断入口编号 (0~13)' },
+        { hi:0, lo:0, name:'FROM_WORLD_1', acc:'R/W', desc:'记录进入本中断前 CPU 所处的世界 (0=World0, 1=World1，用于嵌套中断精准返回!)', opts:{0:'0: World0 (安全)',1:'1: World1 (非安全)'} }
       ]
     };
   }
   window.WCL_UI = {
-    armToW1(){ APP.wcl.armed = true; setTicker('🎯 3 步上膛完成：PREPARE=2 → TRIGGER_ADDR=0x4200_1000 → UPDATE=1！请点“执行跳转”！'); renderAll(); },
+    armToW1(){ APP.wcl.armed = true; setTicker('🎯 3 步上膛完成：PREPARE=2 → TRIGGER_ADDR=0x4200_1000 → World_UPDATE_REG 写任意值！请点“执行跳转”！'); renderAll(); },
     execJump(){
       if (APP.wcl.curWorld === 0 && APP.wcl.armed) {
-        APP.wcl.curWorld = 1; APP.wcl.armed = false;
+        APP.wcl.curWorld = 1; APP.wcl.armed = false; APP.wcl.currentFlag = 0;
         setTicker('🔄 CPU 执行到 TRIGGER_ADDR 瞬间原子切入 World1 (非安全世界)！');
       } else if (APP.wcl.curWorld === 1) {
         setTicker('🚫 拒绝！World1 严禁通过写寄存器自我提权回 World0，只能通过异常/中断向量 ENTRY_1..13 进入！');
@@ -3176,8 +3305,9 @@ function selectSection(id) {
       renderAll();
     },
     triggerEntry(){
-      APP.wcl.curWorld = 0; APP.wcl.entryId = (APP.wcl.entryId % 13) + 1;
-      setTicker(`⚡ 中断命中 ENTRY_${APP.wcl.entryId}_ADDR → 硬件自动切回 World0 安全世界，并压栈记录 FROM_WORLD=World1！`);
+      APP.wcl.fromWorld = APP.wcl.curWorld;
+      APP.wcl.curWorld = 0; APP.wcl.currentFlag = 1; APP.wcl.entryId = (APP.wcl.entryId % 13) + 1;
+      setTicker(`⚡ 中断命中 ENTRY_${APP.wcl.entryId}_ADDR → 硬件自动切回 World0，STATUSTABLE 记录 CURRENT=1, FROM_WORLD=${APP.wcl.fromWorld}！`);
       renderAll();
     },
     toggleNmi(){ APP.wcl.nmiMask ^= 1; renderAll(); }
@@ -3229,7 +3359,7 @@ function selectSection(id) {
   /* ---------- Ch17 SYSTEM & SYSCON (0x600C_0000 / 0x6002_6000) ---------- */
   APP.sysReg = {
     core1Reset: 1, core1Clk: 0, core1Stall: 0,
-    ipcMask: 0, clkEn0: 0xF9C1E06F, cacheCtrl: 0x5,
+    ipcMask: 0, clkEn0: 0x6181A066, cacheCtrl: 0x5,
     log: 'SYSTEM 就绪：0x600C_0000，掌管 Core1 启动/暂停、4 路核间软件中断、外设时钟/复位门控与 Cache/SRAM 电源！'
   };
   function regCore1Ctrl() {
@@ -3244,9 +3374,26 @@ function selectSection(id) {
       ]
     };
   }
+  function regPeripClkEn0() {
+    return {
+      name:'SYSTEM_PERIP_CLK_EN0_REG', addr:'0x600C_0018', reset:'0x6181_A066',
+      get:()=>APP.sysReg.clkEn0, set:v=>{ APP.sysReg.clkEn0 = v >>> 0; },
+      fields:[
+        { hi:29, lo:29, name:'SYSTIMER_CLK_EN', acc:'R/W', desc:'系统定时器 SYSTIMER 时钟使能 (复位=1)' },
+        { hi:23, lo:23, name:'USB_CLK_EN', acc:'R/W', desc:'USB OTG 时钟使能 (复位=1)' },
+        { hi:16, lo:16, name:'SPI3_CLK_EN', acc:'R/W', desc:'通用 SPI3 时钟使能 (复位=1)' },
+        { hi:13, lo:13, name:'TIMERGROUP_CLK_EN', acc:'R/W', desc:'TIMG0 时钟使能 (复位=1)' },
+        { hi:11, lo:11, name:'LEDC_CLK_EN', acc:'R/W', desc:'LEDC PWM 时钟使能 (复位=0，使用前须置 1!)' },
+        { hi:9, lo:9, name:'RMT_CLK_EN', acc:'R/W', desc:'RMT 时钟使能 (复位=0，使用前须置 1!)' },
+        { hi:7, lo:7, name:'I2C_EXT0_CLK_EN', acc:'R/W', desc:'I2C0 时钟使能 (复位=0，使用前须置 1!)' },
+        { hi:6, lo:6, name:'SPI2_CLK_EN', acc:'R/W', desc:'通用 SPI2 (FSPI) 时钟使能 (复位=1)' },
+        { hi:2, lo:2, name:'UART_CLK_EN', acc:'R/W', desc:'UART0 时钟使能 (复位=1)' }
+      ]
+    };
+  }
   function regCacheCtrl() {
     return {
-      name:'SYSTEM_CACHE_CONTROL_REG', addr:'0x600C_0040', reset:'0x0000_0005',
+      name:'SYSTEM_CACHE_CONTROL_REG', addr:'0x600C_0048', reset:'0x0000_0005',
       get:()=>APP.sysReg.cacheCtrl, set:v=>{ APP.sysReg.cacheCtrl = v & 0xF; },
       fields:[
         { hi:3, lo:3, name:'DCACHE_RESET', acc:'R/W', desc:'数据缓存 DCache 复位' },
@@ -3270,8 +3417,8 @@ function selectSection(id) {
       <div class="pitfall-box"><h4>🚨 外设初始化 &amp; 核间通信 3 大铁律</h4>
         1. <b>先开时钟、再解复位</b>：启用任何外设前必须先在 <code>PERIP_CLK_EN0/1 (+0x18/1C)</code> 置 1，再对 <code>PERIP_RST_EN0/1 (+0x20/24)</code> 写 1→0 脉冲复位，否则读写该外设寄存器全返回 0 或卡死！<br>
         2. <b>4 路核间中断 (<code>CPU_INTR_FROM_CPU_0..3</code>, <code>+0x30..3C</code>)</b>：FreeRTOS 多核任务调度、跨核关 Cache 写 Flash 全靠写这 4 个寄存器互发核间中断！<br>
-        3. <b>SYSCON 内存掉电省电</b>：<code>SYSCON_MEM_POWER_DOWN/UP (0x6002_60AC/B0)</code> 可按块控制 11 块 SRAM 与 3 块 ROM 在 Light-sleep 中保留或断电！</div>`,
-    registers:()=>[regCore1Ctrl(), regCacheCtrl()],
+        3. <b>SYSCON 内存保持省电</b>：<code>SYSCON_MEM_POWER_DOWN/UP (0x6002_60AC/B0)</code> 可按块控制 11 块 SRAM 与 3 块 ROM 在 Light-sleep 中进入 <b>Retention 低功耗保持态（数据不丢、暂停访问）</b>！</div>`,
+    registers:()=>[regCore1Ctrl(), regPeripClkEn0(), regCacheCtrl()],
     renderStage(host, tb) {
       const s = APP.sysReg;
       const c1State = s.core1Reset ? '🔴 复位态 (默认)' : (!s.core1Clk ? '⚫ 时钟关闭' : (s.core1Stall ? '⏸ 流水线冻结 (STALL)' : '🟢 双核全速运行!'));
@@ -3306,9 +3453,9 @@ function selectSection(id) {
 
         <rect x="24" y="242" width="772" height="160" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="274" fill="#fbbf24" font-weight="800" font-size="12.5">外设总闸 &amp; 内存电源门控速查 (TRM Ch17)：</text>
-        <text x="44" y="306" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">外设时钟总闸</tspan>：<tspan font-family="var(--font-mono)" fill="#7dd3fc">SYSTEM_PERIP_CLK_EN0 (+0x18, 复位 0xF9C1_E06F)</tspan> &amp; <tspan font-family="var(--font-mono)" fill="#7dd3fc">EN1 (+0x1C, 复位 0x061E)</tspan></text>
-        <text x="44" y="336" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">外设复位总闸</tspan>：<tspan font-family="var(--font-mono)" fill="#7dd3fc">SYSTEM_PERIP_RST_EN0 (+0x20)</tspan> &amp; <tspan font-family="var(--font-mono)" fill="#7dd3fc">RST_EN1 (+0x24)</tspan> (写 1 复位，写 0 释放)</text>
-        <text x="44" y="366" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">内存/Cache控制</tspan>：<tspan font-family="var(--font-mono)" fill="#7dd3fc">SYSTEM_CACHE_CONTROL (+0x40)</tspan> · <tspan font-family="var(--font-mono)" fill="#7dd3fc">SYSCON_MEM_POWER_DOWN/UP (0x6002_60AC/B0)</tspan></text>
+        <text x="44" y="306" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">外设时钟总闸</tspan>：<tspan font-family="var(--font-mono)" fill="#7dd3fc">SYSTEM_PERIP_CLK_EN0 (+0x18, 复位 0x6181_A066)</tspan> &amp; <tspan font-family="var(--font-mono)" fill="#7dd3fc">EN1 (+0x1C, 复位 0x0600)</tspan></text>
+        <text x="44" y="336" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">外设复位总闸</tspan>：<tspan font-family="var(--font-mono)" fill="#7dd3fc">PERIP_RST_EN0 (+0x20, 复位0x0)</tspan> &amp; <tspan font-family="var(--font-mono)" fill="#7dd3fc">RST_EN1 (+0x24, 复位0x01FE 默认置位!)</tspan></text>
+        <text x="44" y="366" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">内存/Cache控制</tspan>：<tspan font-family="var(--font-mono)" fill="#7dd3fc">SYSTEM_CACHE_CONTROL (+0x48)</tspan> · <tspan font-family="var(--font-mono)" fill="#7dd3fc">SYSCON_MEM_POWER_DOWN/UP (0x6002_60AC/B0)</tspan></text>
       </svg>`;
     }
   };
@@ -3394,7 +3541,7 @@ function selectSection(id) {
         <rect x="24" y="232" width="772" height="172" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="262" fill="#fbbf24" font-weight="800" font-size="12.5">SHA 与安全子系统共享互斥关系（TRM 18.4）：</text>
         <text x="44" y="294" fill="#e2e8f0" font-size="12">• <tspan fill="#c084fc" font-weight="700">HMAC</tspan> 与 <tspan fill="#f43f5e" font-weight="700">DS (数字签名)</tspan> 在硬件底层复用同一颗 SHA 引擎，运行期间自动接管总线，CPU 访问会被阻塞/错乱！</text>
-        <text x="44" y="326" fill="#e2e8f0" font-size="11">• <tspan fill="#38bdf8" font-weight="700">SHA-512/t</tspan> (t≠384)：十进制 ASCII 串+0x80 填 SHA_T_STRING，位数填 T_LENGTH，写 START 自动生成 IV。</text>
+        <text x="44" y="326" fill="#e2e8f0" font-size="11">• <tspan fill="#38bdf8" font-weight="700">SHA-512/t</tspan> (t≠384)："SHA-512/t" 前缀串总比特数 (如 0x48/0x50/0x58) 填 T_LENGTH，后缀填 T_STRING，写 START 算 IV。</text>
         <text x="44" y="358" class="svg-dim">• 关键地址：MODE(+0x00) · START(+0x10) · CONTINUE(+0x14) · BUSY(+0x18) · DMA_START(+0x1C) · INT_ENA(+0x28)</text>
       </svg>`;
     }
@@ -3487,10 +3634,17 @@ function selectSection(id) {
   /* ---------- Ch20 RSA (0x6003_C000) ---------- */
   APP.rsa = { bits: 2048, constTime: 1, searchEn: 0, op: 0, log: 'RSA 就绪：0x6003_C000，支持 32~4096 位 (32-bit 步进) 模幂/模乘/大数乘法！' };
   function regRsaMode() {
+    const isMult = APP.rsa.op === 2;
+    const effBits = isMult ? Math.min(2048, APP.rsa.bits) : APP.rsa.bits;
+    const modeVal = isMult ? ((effBits / 16) - 1) : ((effBits / 32) - 1);
     return {
       name:'RSA_MODE_REG', addr:'0x6003_C804', reset:'0x0000_0000',
-      get:()=>((APP.rsa.bits/32)-1)&0x7F, set:v=>{ APP.rsa.bits = Math.max(32, Math.min(4096, ((v&0x7F)+1)*32)); },
-      fields:[{ hi:6, lo:0, name:'RSA_MODE', acc:'R/W', desc:'操作数长度编码 N/32 - 1 (0=32b .. 63=2048b .. 127=4096b)' }]
+      get:()=>modeVal & 0x7F,
+      set:v=>{
+        const m = v & 0x7F;
+        APP.rsa.bits = APP.rsa.op === 2 ? Math.max(32, Math.min(2048, (m + 1) * 16)) : Math.max(32, Math.min(4096, (m + 1) * 32));
+      },
+      fields:[{ hi:6, lo:0, name:'RSA_MODE', acc:'R/W', desc:'模幂/模乘编码 = N/32 - 1 (0..127 → 32..4096b)；⚠️ 大数乘法(N≤2048b) 编码 = N/16 - 1，且乘数 Y 置于 RSA_Z_MEM + N/8 偏移!' }]
     };
   }
   function regRsaCt() {
@@ -3508,8 +3662,8 @@ function selectSection(id) {
     };
   }
   window.RSA_UI = {
-    setBits(b){ APP.rsa.bits=b; renderAll(); },
-    setOp(o){ APP.rsa.op=o; renderAll(); }
+    setBits(b){ APP.rsa.bits = (APP.rsa.op === 2 && b > 2048) ? 2048 : b; renderAll(); },
+    setOp(o){ APP.rsa.op = o; if (o === 2 && APP.rsa.bits > 2048) APP.rsa.bits = 2048; renderAll(); }
   };
   SECTIONS.e20_1 = {
     meta:'TRM 第 20 章 RSA 加速器 (0x6003_C000, p.834)',
@@ -3540,9 +3694,9 @@ function selectSection(id) {
             <text x="${x+92}" y="134" text-anchor="middle" class="svg-dim">${m[2]}</text>`;
         }).join('')}
         <rect x="24" y="182" width="772" height="108" rx="9" fill="#162033" stroke="${r.constTime?'#22c55e':'#f59e0b'}" stroke-width="2"/>
-        <text x="410" y="212" text-anchor="middle" fill="#f8fafc" font-weight="800" font-size="14">RSA_MODE = ${r.bits/32 - 1} (${r.bits}-bit) · 预估加速比 ≈ ${speedup.toFixed(1)}×</text>
+        <text x="410" y="212" text-anchor="middle" fill="#f8fafc" font-weight="800" font-size="14">RSA_MODE = ${r.op===2 ? (r.bits/16 - 1)+' (大数乘 N/16-1, '+r.bits+'b×'+r.bits+'b→'+(r.bits*2)+'b)' : (r.bits/32 - 1)+' (N/32-1, '+r.bits+'-bit)'} · 加速比 ≈ ${speedup.toFixed(1)}×</text>
         <text x="410" y="244" text-anchor="middle" fill="${r.constTime?'#4ade80':'#fbbf24'}" font-size="12">CONSTANT_TIME=${r.constTime} (${r.constTime?'✅ 抗计时侧信道攻击':'⚡ 跳过指数0位加速'}) · SEARCH_ENABLE=${r.searchEn} (${r.searchEn?'🚀 跳过高位前导0 (验签神器!)':'关闭'})</text>
-        <text x="410" y="272" text-anchor="middle" class="svg-dim">另需软件预计算 M' = M⁻¹ mod 2³² 写入 RSA_M_PRIME_REG (+0x800)</text>
+        <text x="410" y="272" text-anchor="middle" class="svg-dim">${r.op===2 ? '大数乘注：操作数 Y 须写入 RSA_Z_MEM + N/8 字节偏移处!' : '模幂/模乘需预计算 M\' = -M⁻¹ mod 2³² (负模逆!) 写入 RSA_M_PRIME_REG (+0x800)'}</text>
         <rect x="24" y="310" width="772" height="96" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="340" fill="#fbbf24" font-weight="800" font-size="12">必走初始化顺序：</text>
         <text x="44" y="370" fill="#e2e8f0" font-size="11">① CRYPTO_RSA_CLK_EN=1 → ② 清 SYSTEM_RSA_MEM_PD=0 → ③ 死等 RSA_CLEAN_REG==1 → ④ 写内存并触发 START！</text>
@@ -3721,13 +3875,18 @@ function selectSection(id) {
     }
   };
 
-  /* ---------- Ch24 时钟毛刺检测 ---------- */
-  APP.glitch = { en: 1, pulseNs: 12.5, tripped: false, log: '时钟毛刺检测默认开启 (RTC_CNTL_GLITCH_RST_EN=1)，XTAL_CLK 脉宽 < 3ns 立即触发系统复位！' };
+  /* ---------- Ch24 时钟毛刺检测 (RTC_CNTL_RTC_ANA_CONF_REG 0x6000_8034) ---------- */
+  APP.glitch = { en: 1, anaConf: 0x00540000, pulseNs: 12.5, tripped: false, log: '时钟毛刺检测：RTC_CNTL_RTC_ANA_CONF_REG (0x6000_8034) bit[20] GLITCH_RST_EN，XTAL 脉宽 <3ns 自动系统复位！' };
   function regGlitch() {
     return {
-      name:'RTC_CNTL_FIB_SEL / GLITCH_RST', addr:'0x6000_8000 (RTC_CNTL)', reset:'GLITCH_RST_EN=1',
-      get:()=>APP.glitch.en, set:v=>{ APP.glitch.en = v & 1; },
-      fields:[{ hi:0, lo:0, name:'RTC_CNTL_GLITCH_RST_EN', acc:'R/W', desc:'时钟毛刺检测自动复位使能 (默认=1，检测到 XTAL 脉宽 < 3ns 自动触发全数字+RTC系统复位!)', opts:{0:'0: 关闭复位',1:'1: 默认开启防护'} }]
+      name:'RTC_CNTL_RTC_ANA_CONF_REG', addr:'0x6000_8034', reset:'0x0044_0000',
+      get:()=>((APP.glitch.anaConf & ~(1<<20)) | ((APP.glitch.en & 1) << 20)) >>> 0,
+      set:v=>{ APP.glitch.anaConf = v >>> 0; APP.glitch.en = (v >>> 20) & 1; },
+      fields:[
+        { hi:22, lo:22, name:'SAR_I2C_PU', acc:'R/W', desc:'SAR I2C 模拟电源上电控制 (复位=1)' },
+        { hi:20, lo:20, name:'RTC_CNTL_GLITCH_RST_EN', acc:'R/W', desc:'时钟毛刺检测复位使能 (p.564 寄存器复位标0，Ch24 p.877 指明置1后 XTAL 脉宽 <3ns 触发系统复位 0x13!)', opts:{0:'0: 关闭毛刺复位',1:'1: 开启毛刺复位防护'} },
+        { hi:18, lo:18, name:'I2C_RESET_POR_FORCE_PD', acc:'R/W', desc:'I2C POR 强制掉电控制 (复位=1)' }
+      ]
     };
   }
   window.GLITCH_UI = {
@@ -3894,14 +4053,15 @@ function selectSection(id) {
   function regUartRs485() {
     return {
       name:'UART_RS485_CONF_REG', addr:'0x6000_004C', reset:'0x0000_0000',
-      get:()=>APP.uart.rs485Reg, set:v=>{ APP.uart.rs485Reg = v & 0x3F; },
+      get:()=>APP.uart.rs485Reg, set:v=>{ APP.uart.rs485Reg = v & 0x3FF; },
       fields:[
-        { hi:5, lo:5, name:'UART_RS485_TX_DLY_NUM', acc:'R/W', desc:'发送延迟 1 位 (防半双工总线切换冲突)' },
-        { hi:4, lo:4, name:'UART_RS485RXBY_TX_EN', acc:'R/W', desc:'接收忙时允许立即发数据 (冲突抢占控制)' },
-        { hi:3, lo:3, name:'UART_RS485TX_RX_EN', acc:'R/W', desc:'发送期间同时开 RX 监听回环 (用于硬件总线冲突检测!)' },
-        { hi:2, lo:2, name:'UART_DL1_EN', acc:'R/W', desc:'停止位延迟 1 位周期' },
-        { hi:1, lo:1, name:'UART_DL0_EN', acc:'R/W', desc:'停止位延迟 1 位周期 (与 DL1 叠加)' },
-        { hi:0, lo:0, name:'UART_RS485_EN', acc:'R/W', desc:'使能 RS485 半双工硬件流控 (由 RTS 引脚自动切 DE/RE 方向!)' }
+        { hi:9, lo:6, name:'UART_RS485_TX_DLY_NUM', acc:'R/W', desc:'4-bit 发送信号延迟周期数 (0~15 位周期，防半双工总线切换冲突)' },
+        { hi:5, lo:5, name:'UART_RS485_RX_DLY_NUM', acc:'R/W', desc:'1-bit 接收信号内部延迟 (0 或 1 位周期)' },
+        { hi:4, lo:4, name:'UART_RS485RXBY_TX_EN', acc:'R/W', desc:'1=RS485 接收忙时仍允许发送输出 (冲突抢占控制)' },
+        { hi:3, lo:3, name:'UART_RS485TX_RX_EN', acc:'R/W', desc:'发送期间同时将 TX 回环至 RX (用于硬件总线冲突检测!)' },
+        { hi:2, lo:2, name:'UART_DL1_EN', acc:'R/W', desc:'在停止位之后增加 1 位延迟' },
+        { hi:1, lo:1, name:'UART_DL0_EN', acc:'R/W', desc:'在起始位之前增加 1 位延迟' },
+        { hi:0, lo:0, name:'UART_RS485_EN', acc:'R/W', desc:'使能 RS485 半双工模式 (⚠️ ESP32-S3 由 DTR 信号 dtr_out 自动切换外部收发器 DE/RE 方向!)' }
       ]
     };
   }
@@ -3923,7 +4083,7 @@ function selectSection(id) {
       <div class="pitfall-box"><h4>🚨 UART 必避 3 大底层红线</h4>
         1. <b>时钟源选 XTAL(40MHz) 抗变频</b>：<code>UART_SCLK_SEL</code> 默认=<b>3 (XTAL 40MHz)</b>，即使 CPU/APB 动态变频波特率也不漂；若要跑 5Mbps 极限才切 <b>1 (APB 80MHz)</b>，Light-sleep 下可用 <b>2 (FOSC ~17.5MHz)</b>。<br>
         2. <b>跨域同步大坑</b>：当 <code>UART_ID_REG[30] (UPDATE_CTRL)=0</code> 时进入手动同步模式，改完寄存器必须先判 <code>REG_UPDATE==0</code>，再写 <code>REG_UPDATE=1</code>，等硬件自动清零（≥3 core + 2 APB 周期），<b>清零前严禁进 Light-sleep</b>！<br>
-        3. <b>共享 RAM 扩容冲突</b>：给 UART0 扩 TX_SIZE=2 会吃掉 UART1 的 TX 块，若 UART1 同时启用必须重配偏移或禁用冲突块！</div>`,
+        3. <b>共享 RAM 固定基址扩容冲突</b>：TX0/1/2 起始地址硬件固定为 <code>0x000/0x080/0x100</code>（RX 为 <code>0x200/0x280/0x300</code>，偏移不可改），给 UART0 扩 <code>TX_SIZE=2</code> 会直接覆盖 UART1 的 TX 块，此时不可同时使用 UART1 TX！</div>`,
     registers:()=>[regUartClkdiv(), regUartId()],
     renderStage(host, tb) {
       const u = APP.uart, d = uartDivCalc();
@@ -3967,7 +4127,7 @@ function selectSection(id) {
     modes:['RS485 半双工 · IrDA 3/16 脉宽 · AT_CMD 检测 · UHCI0+GDMA SLIP 帧'],
     guide:()=>`
       <div class="analogy-card"><h4>📡 大白话：串口不仅能传日志，还自带工业 RS485、红外 IrDA 和 DMA 打包机 UHCI！</h4>
-        ESP32-S3 的 UART 原生集成了 <b>RS485 自动收发方向切换 (RTS 控 DE/RE) + 冲突检测</b>、<b>IrDA 红外 3/16 位宽脉冲编解码</b>、<b>硬件 <code>AT_CMD</code> 连续字符检测</b>（如 <code>+++</code> 退透传），以及挂在 <b>GDMA (外设号 ID=2)</b> 上的 <b>UHCI0 (<code>0x6001_4000</code>)</b>！</div>
+        ESP32-S3 的 UART 原生集成了 <b>RS485 自动收发方向切换 (DTR <code>dtr_out</code> 控 DE/RE) + 冲突检测</b>、<b>IrDA 红外 3/16 位宽脉冲编解码</b>、<b>硬件 <code>AT_CMD</code> 连续字符检测</b>（如 <code>+++</code> 退透传），以及挂在 <b>GDMA (外设号 ID=2)</b> 上的 <b>UHCI0 (<code>0x6001_4000</code>)</b>！</div>
       <div class="pitfall-box"><h4>🚨 UHCI0 与自动波特率关键限制</h4>
         1. <b>UHCI0 同一时间只能绑定 1 路 UART</b>（在 UART0/1/2 中三选一），可硬件自动插入/剥离 SLIP 帧分隔符 <code>0xC0</code> 及转义序列 <code>0xDB 0xDC/0xDD</code>，实现串口零 CPU 干预的高速 DMA 收发！<br>
         2. <b>自动波特率检测</b>：通过测量 RX 引脚低脉冲/正负边沿计数（<code>LOWPULSE / HIGHPULSE / POSEDGE / NEGEDGE</code>），软件取最小值即可反推对方波特率！</div>`,
@@ -3978,7 +4138,7 @@ function selectSection(id) {
       tb.innerHTML = protos.map((n,i)=>`<button class="mini-btn ${u.proto===i?'active':''}" onclick="UART_UI.setProto(${i})">${n}</button>`).join('') +
         (u.proto===3 ? [0,1,2].map(x=>`<button class="mini-btn ${u.uhciUart===x?'active':''}" onclick="UART_UI.setUhci(${x})">绑定 UART${x}</button>`).join('') : '');
       const descMap = [
-        ['RS485 硬件半双工收发器控制 (UART_RS485_CONF_REG +0x4C)', 'RTS 自动拉高驱动 DE 发送，最后一比特停止位结束立即拉低切 RX！支持 DL0/DL1 延时与 TX_RX 冲突监听！'],
+        ['RS485 硬件半双工收发器控制 (UART_RS485_CONF_REG +0x4C)', 'DTR (dtr_out) 自动驱动外部收发器 DE/RE 方向，最后一比特停止位结束立即反转切 RX！支持 DL0/DL1 延时与 TX_RX 冲突监听！'],
         ['IrDA SIR 红外调制解调器 (最大 115.2kbps)', '逻辑 "0" 调制成 3/16 位宽红外光脉冲，逻辑 "1" 不发光；接收端自动展宽还原标准 NRZ 电平！'],
         ['硬件 AT_CMD 特征序列检测器 (如 +++ 退出透传)', '硬件监视 PRE_IDLE → 连续 N 个 AT_CHAR (间隔 ≤ RX_GAP_TOUT) → POST_IDLE，命中立即触发 AT_CMD_CHAR_DET_INT！'],
         [`UHCI0 (0x6001_4000) ↔ GDMA 外设 ID=2 ↔ 当前绑定 UART${u.uhciUart}`, '硬件自动封装/解包 HCI 或 SLIP 帧：帧边界 0xC0，载荷中遇 0xC0 自动转义为 0xDB 0xDC，遇 0xDB 转义为 0xDB 0xDD！']
@@ -3991,7 +4151,7 @@ function selectSection(id) {
           <rect x="60" y="88" width="180" height="128" rx="8" class="svg-box" stroke="#22c55e"/>
           <text x="150" y="122" text-anchor="middle" fill="#4ade80" font-weight="800" font-size="13">ESP32-S3 UART</text>
           <text x="150" y="150" text-anchor="middle" fill="#e2e8f0" font-size="11.5">TXD → DI · RXD ← RO</text>
-          <text x="150" y="176" text-anchor="middle" fill="#fbbf24" font-size="11.5">RTS 自动控 DE/RE!</text>
+          <text x="150" y="176" text-anchor="middle" fill="#fbbf24" font-size="11.5">DTR 自动控 DE/RE!</text>
           <rect x="330" y="88" width="170" height="128" rx="8" class="svg-box" stroke="#f59e0b"/>
           <text x="415" y="128" text-anchor="middle" fill="#fbbf24" font-weight="800" font-size="13">RS485 收发芯片</text>
           <text x="415" y="158" text-anchor="middle" class="svg-dim">MAX485 / SP3485</text>
@@ -4038,19 +4198,20 @@ function selectSection(id) {
       </svg>`;
     }
   };
+  STEP_HANDLERS.e26_2 = () => { APP.uart.proto = (APP.uart.proto + 1) % 4; renderAll(); return true; };
 
   /* ---------- Ch27 I2C (I2C0 0x6001_3000 / I2C1 0x6002_7000) ---------- */
   APP.i2c = {
     ctr: 0x020B, sclLow: 49, upgateDone: true, cmdStep: 0, mode10bit: 0,
-    stretchCause: 0, rstPulses: 9, busStuck: false,
+    stretchCause: 0, spConf: 0x12, busStuck: false,
     cmds: [
-      { op:6, name:'RSTART', bytes:0, ackChk:0, ackExp:0 },
-      { op:1, name:'WRITE (Addr+Reg)', bytes:2, ackChk:1, ackExp:0 },
-      { op:6, name:'RSTART', bytes:0, ackChk:0, ackExp:0 },
-      { op:1, name:'WRITE (Addr+R)', bytes:1, ackChk:1, ackExp:0 },
-      { op:3, name:'READ (Data+ACK)', bytes:3, ackChk:0, ackExp:0 },
-      { op:3, name:'READ (Last+NACK)', bytes:1, ackChk:0, ackExp:1 },
-      { op:2, name:'STOP', bytes:0, ackChk:0, ackExp:0 }
+      { op:6, name:'RSTART', bytes:0, ackChk:0, ackExp:0, ackVal:0 },
+      { op:1, name:'WRITE (Addr+Reg)', bytes:2, ackChk:1, ackExp:0, ackVal:0 },
+      { op:6, name:'RSTART', bytes:0, ackChk:0, ackExp:0, ackVal:0 },
+      { op:1, name:'WRITE (Addr+R)', bytes:1, ackChk:1, ackExp:0, ackVal:0 },
+      { op:3, name:'READ (Data+ACK)', bytes:3, ackChk:0, ackExp:0, ackVal:0 },
+      { op:3, name:'READ (Last+NACK)', bytes:1, ackChk:0, ackExp:0, ackVal:1 },
+      { op:2, name:'STOP', bytes:0, ackChk:0, ackExp:0, ackVal:0 }
     ],
     log: 'I2C 就绪：I2C0(0x6001_3000) / I2C1(0x6002_7000)，8 条硬件命令管道 COMD0~7，写完参数必置 CONF_UPGATE=1！'
   };
@@ -4059,11 +4220,14 @@ function selectSection(id) {
       name:'I2C_CTR_REG', addr:'0x6001_3004 (I2C0)', reset:'0x0000_020B',
       get:()=>APP.i2c.ctr,
       set:v=>{
-        APP.i2c.ctr = v & 0x1FFF;
+        APP.i2c.ctr = v & 0x7FFF;
         if ((v >>> 11) & 1) {
           APP.i2c.upgateDone = true;
           APP.i2c.ctr &= ~(1 << 11);
           setTicker('✅ 已写 I2C_CONF_UPGATE=1 (WT)：新时序/主从配置已同步生效，现可安全触发 TRANS_START！');
+        } else if ((v >>> 10) & 1) {
+          APP.i2c.ctr &= ~(1 << 10);
+          setTicker('🔄 已写 I2C_FSM_RST=1 (WT)：I2C 硬件状态机已复位！');
         } else if ((v >>> 5) & 1) {
           APP.i2c.ctr &= ~(1 << 5);
           if (!APP.i2c.upgateDone) setTicker('🚨 警告：改完寄存器未写 I2C_CONF_UPGATE=1 就发 TRANS_START，总线仍用旧时序运行！');
@@ -4073,13 +4237,18 @@ function selectSection(id) {
         }
       },
       fields:[
+        { hi:14, lo:14, name:'I2C_ADDR_BROADCASTING_EN', acc:'R/W', desc:'1=从机模式下响应 0x00 通用广播地址' },
+        { hi:12, lo:12, name:'I2C_SLV_TX_AUTO_START_EN', acc:'R/W', desc:'1=从机模式下收到读请求自动开始发送' },
         { hi:11, lo:11, name:'I2C_CONF_UPGATE', acc:'WT', desc:'🔥 核心同步位！修改任何 I2C 时序/配置后必须写 1 同步进 SCL 时钟域！' },
-        { hi:9, lo:9, name:'I2C_ARBITRATION_EN', acc:'R/W', desc:'1=使能多主总线仲裁 (默认1)' },
+        { hi:10, lo:10, name:'I2C_FSM_RST', acc:'WT', desc:'写 1 复位 I2C 内部 FSM 状态机' },
+        { hi:9, lo:9, name:'I2C_ARBITRATION_EN', acc:'R/W', desc:'1=使能多主总线仲裁检测 (复位=1)' },
         { hi:8, lo:8, name:'I2C_CLK_EN', acc:'R/W', desc:'强制打开寄存器配置时钟' },
         { hi:5, lo:5, name:'I2C_TRANS_START', acc:'WT', desc:'写 1 启动主机命令管道 (COMD0→COMD7) 连续自动执行！' },
         { hi:4, lo:4, name:'I2C_MS_MODE', acc:'R/W', desc:'0=从机模式(复位默认), 1=主机模式', opts:{0:'0: Slave 从机',1:'1: Master 主机'} },
-        { hi:3, lo:3, name:'I2C_SCL_FORCE_OUT', acc:'R/W', desc:'0=开漏(推荐!), 1=推挽(复位1，正常通信需外部上拉+开漏或注意冲突)' },
-        { hi:2, lo:2, name:'I2C_SAMPLE_SCL_LEVEL', acc:'R/W', desc:'1=SCL 低电平采样 SDA，0=高电平采样' }
+        { hi:3, lo:3, name:'I2C_RX_FULL_ACK_LEVEL', acc:'R/W', desc:'RX FIFO 满时硬件自动发出的应答电平 (复位=1 发送 NACK!)' },
+        { hi:2, lo:2, name:'I2C_SAMPLE_SCL_LEVEL', acc:'R/W', desc:'1=SCL 低电平时采样 SDA，0=SCL 高电平采样' },
+        { hi:1, lo:1, name:'I2C_SCL_FORCE_OUT', acc:'R/W', desc:'SCL 输出驱动模式配置 (复位=1，总线须配 GPIO 开漏+上拉电阻)' },
+        { hi:0, lo:0, name:'I2C_SDA_FORCE_OUT', acc:'R/W', desc:'SDA 输出驱动模式配置 (复位=1)' }
       ]
     };
   }
@@ -4093,17 +4262,45 @@ function selectSection(id) {
   }
   function regI2cComd0() {
     const c = APP.i2c.cmds[APP.i2c.cmdStep];
-    const v = (((c.op & 7) << 11) | ((c.ackExp & 1) << 10) | ((c.ackExp & 1) << 9) | ((c.ackChk & 1) << 8) | (c.bytes & 0xFF)) >>> 0;
+    const v = (((c.done ? 1 : 0) << 31) | ((c.op & 7) << 11) | ((c.ackVal & 1) << 10) | ((c.ackExp & 1) << 9) | ((c.ackChk & 1) << 8) | (c.bytes & 0xFF)) >>> 0;
     return {
       name:`I2C_COMD${APP.i2c.cmdStep}_REG`, addr:hex(0x60013058 + APP.i2c.cmdStep * 4, 8), reset:'0x0000_0000',
-      get:()=>v, set:()=>{},
+      get:()=>v,
+      set:nv=>{
+        c.done = (nv >>> 31) & 1;
+        c.op = (nv >>> 11) & 7;
+        c.ackVal = (nv >>> 10) & 1;
+        c.ackExp = (nv >>> 9) & 1;
+        c.ackChk = (nv >>> 8) & 1;
+        c.bytes = nv & 0xFF;
+      },
       fields:[
         { hi:31, lo:31, name:'COMMAND_DONE', acc:'R/W', desc:'硬件执行完此条指令后自动置 1' },
         { hi:13, lo:11, name:'OP_CODE', acc:'R/W', desc:'指令码：6=RSTART, 1=WRITE, 3=READ, 2=STOP, 4=END', opts:{1:'1: WRITE',2:'2: STOP',3:'3: READ',4:'4: END(暂停拉低SCL)',6:'6: RSTART'} },
-        { hi:10, lo:10, name:'ACK_VALUE', acc:'R/W', desc:'READ 模式下主机回给从机的 ACK(0) 或 NACK(1)' },
+        { hi:10, lo:10, name:'ACK_VALUE', acc:'R/W', desc:'READ 模式下主机回给从机的 ACK(0) 或 NACK(1，末字节必设1!)' },
         { hi:9, lo:9, name:'ACK_EXP', acc:'R/W', desc:'WRITE 模式下期望从机返回的 ACK 值 (通常0)' },
         { hi:8, lo:8, name:'ACK_CHECK_EN', acc:'R/W', desc:'1=检查从机 ACK，若未应答立刻触发 NACK_INT' },
         { hi:7, lo:0, name:'BYTE_NUM', acc:'R/W', desc:'本条命令收发字节数 (1~255)' }
+      ]
+    };
+  }
+  function regI2cSclSpConf() {
+    return {
+      name:'I2C_SCL_SP_CONF_REG', addr:'0x6001_3080', reset:'0x0000_0000',
+      get:()=>APP.i2c.spConf,
+      set:v=>{
+        APP.i2c.spConf = v & 0xFE;
+        if (v & 1) {
+          APP.i2c.busStuck = false;
+          const n = ((v >>> 1) & 0x1F) || 9;
+          setTicker(`🚑 I2C_SCL_RST_SLV_EN=1 (R/W/SC)：硬件已自动发出 ${n} 个 SCL 解锁脉冲，释放 SDA 并自动清零使能位！`);
+        }
+      },
+      fields:[
+        { hi:7, lo:7, name:'I2C_SDA_PD_EN', acc:'R/W', desc:'使能 SDA 信号线功率下拉控制' },
+        { hi:6, lo:6, name:'I2C_SCL_PD_EN', acc:'R/W', desc:'使能 SCL 信号线功率下拉控制' },
+        { hi:5, lo:1, name:'I2C_SCL_RST_SLV_NUM', acc:'R/W', desc:'主机自动发送的 SCL 清死锁脉冲个数 (5-bit: 1~31，典型设 9)' },
+        { hi:0, lo:0, name:'I2C_SCL_RST_SLV_EN', acc:'R/W/SC', desc:'写 1 触发硬件发 SCL 脉冲救活拉死 SDA 的从机，完成后硬件自清零!' }
       ]
     };
   }
@@ -4112,7 +4309,7 @@ function selectSection(id) {
     upgate(){ APP.i2c.upgateDone = true; setTicker('✅ I2C_CONF_UPGATE=1 同步完成！'); renderAll(); },
     setSpeed(khz){ APP.i2c.sclLow = khz === 400 ? 49 : 199; APP.i2c.upgateDone = false; renderAll(); },
     setStretch(c){ APP.i2c.stretchCause = c; renderAll(); },
-    toggleStuck(){ APP.i2c.busStuck = !APP.i2c.busStuck; setTicker(APP.i2c.busStuck ? '🚨 模拟从机异常复位拉死 SDA=0！请触发硬件 SCL_RST 清总线！' : '✅ 已通过 I2C_SCL_RST_CONF_REG 自动发出 9 个 SCL 脉冲释放 SDA 死锁！'); renderAll(); }
+    toggleStuck(){ APP.i2c.busStuck = !APP.i2c.busStuck; setTicker(APP.i2c.busStuck ? '🚨 模拟从机异常复位拉死 SDA=0！请点解死锁或写 I2C_SCL_SP_CONF_REG[0]=1！' : '✅ 已通过 I2C_SCL_SP_CONF_REG (+0x80) 自动发出 9 个 SCL 脉冲释放 SDA 死锁！'); renderAll(); }
   };
   SECTIONS.e27_1 = {
     meta:'TRM 第 27 章 I2C 控制器 (I2C0 0x6001_3000 / I2C1 0x6002_7000, p.922)',
@@ -4168,28 +4365,28 @@ function selectSection(id) {
       <div class="analogy-card"><h4>🛠️ 大白话：从机忙不过来可以“按住 SCL 喊暂停”，总线卡死还能硬件发 9 脉冲救活！</h4>
         当 ESP32-S3 作 I2C 从机时，若 CPU 来不及喂 TX FIFO 或读 RX FIFO，硬件会自动<b>拉低 SCL 进行时钟拉伸 (Clock Stretching)</b> 防止丢数据；软件处理完后写 <code>SLAVE_SCL_STRETCH_CLR</code> 放行！</div>
       <div class="pitfall-box"><h4>🚑 I2C 从机异常拉死 SDA=0 硬件一键救活！</h4>
-        MCU 突然看门狗复位时，外部传感器可能正停在发送 bit 0 阶段把 <b>SDA 永久拉低死锁</b>！ESP32-S3 内置 <b><code>I2C_SCL_RST_CONF_REG</code></b>：设置脉冲数（典型 9 个，最高 31 个）触发 <code>SCL_RST_SLV_EN=1</code>，硬件自动输出 SCL 脉冲直到从机释放 SDA，无需再切 GPIO 手工 bit-bang！</div>`,
-    registers:()=>[regI2cCtr()],
+        MCU 突然看门狗复位时，外部传感器可能正停在发送 bit 0 阶段把 <b>SDA 永久拉低死锁</b>！ESP32-S3 内置 <b><code>I2C_SCL_SP_CONF_REG (+0x0080)</code></b>：设置脉冲数 <code>SCL_RST_SLV_NUM</code>（典型 9 个，最高 31 个）触发 <code>SCL_RST_SLV_EN=1</code>（R/W/SC），硬件自动输出 SCL 脉冲直到从机释放 SDA，无需再切 GPIO 手工 bit-bang！</div>`,
+    registers:()=>[regI2cSclSpConf(), regI2cCtr()],
     renderStage(host, tb) {
       const c = APP.i2c;
-      const causes = ['0: 读请求 TX FIFO 空', '1: 从机地址匹配 ACK', '2: RX FIFO 满等待读取'];
+      const causes = ['0: 主机读地址匹配拉伸', '1: 从机 TX FIFO 空', '2: 从机 RX FIFO 满'];
       tb.innerHTML = causes.map((n,i)=>`<button class="mini-btn ${c.stretchCause===i?'active':''}" onclick="I2C_UI.setStretch(${i})">拉伸源 ${n}</button>`).join('') +
         `<button class="mini-btn ${c.busStuck?'tone-danger':'tone-ok'}" onclick="I2C_UI.toggleStuck()">${c.busStuck?'🚑 触发硬件 9 脉冲解死锁':'💥 模拟 SDA 死锁'}</button>`;
       host.innerHTML = `<svg viewBox="0 0 820 430">
-        <text x="410" y="24" text-anchor="middle" fill="#f8fafc" font-weight="800" font-size="14">I2C 从机时钟拉伸 (Clock Stretching) &amp; 硬件防死锁脉冲恢复</text>
+        <text x="410" y="24" text-anchor="middle" fill="#f8fafc" font-weight="800" font-size="14">I2C 从机时钟拉伸 (STRETCH_CAUSE 0~2 + BYTE_ACK_CTL) &amp; 硬件防死锁脉冲恢复</text>
         <rect x="24" y="54" width="772" height="162" rx="9" fill="#0b1120" stroke="#06b6d4"/>
-        <text x="44" y="84" fill="#38bdf8" font-weight="800" font-size="13">从机模式 3 大自动时钟拉伸触发源 (当前模拟：${causes[c.stretchCause]})</text>
+        <text x="44" y="84" fill="#38bdf8" font-weight="800" font-size="13">从机时钟拉伸触发源 (I2C_SR_REG[15:14] STRETCH_CAUSE：当前 ${causes[c.stretchCause]})</text>
         <text x="44" y="114" fill="#e2e8f0" font-size="11">SCL 波形：正常脉冲 ━━┐ ┌──┐ ┌──[从机拉低 SCL 暂停主机!]──┐ ┌── 写 STRETCH_CLR 放行!</text>
         <polyline points="60,136 110,136 110,174 150,174 150,136 190,136 190,174 560,174 560,136 600,136 600,174 640,174 640,136 740,136" fill="none" stroke="#06b6d4" stroke-width="3"/>
         <rect x="190" y="130" width="370" height="54" fill="rgba(245,158,11,0.16)" stroke="#f59e0b" stroke-dasharray="4,3"/>
         <text x="375" y="160" text-anchor="middle" fill="#fbbf24" font-weight="700" font-size="12">SCL=0 拉伸中 (可读 STRETCH_CAUSE=${c.stretchCause})</text>
-        <text x="44" y="202" class="svg-dim">支持 7-bit 与 10-bit 寻址（10-bit 首字节固定 11110 + Addr[9:8] + R/W）</text>
+        <text x="44" y="202" class="svg-dim">另支持 SLAVE_BYTE_ACK_CTL_EN 逐字节拉伸控 ACK，以及 7-bit / 10-bit (11110XX) 寻址</text>
 
         <rect x="24" y="240" width="772" height="164" rx="9" fill="#162033" stroke="${c.busStuck?'#ef4444':'#22c55e'}" stroke-width="2"/>
         <text x="44" y="272" fill="${c.busStuck?'#f87171':'#4ade80'}" font-weight="800" font-size="13.5">${c.busStuck?'🚨 故障状态：外部从机死锁并持续拉低 SDA = 0！':'✅ 总线健康：SDA / SCL 空闲均为高电平 (上拉)'}</text>
-        <text x="44" y="308" fill="#e2e8f0" font-size="12">硬件救活寄存器 <tspan fill="#38bdf8" font-family="var(--font-mono)">I2C_SCL_RST_CONF_REG</tspan>：</text>
-        <text x="44" y="338" fill="#cbd5e1" font-size="11">• 设 <tspan font-family="var(--font-mono)" fill="#7dd3fc">SCL_RST_SLV_NUM=9</tspan> (最高31) → 置 <tspan font-family="var(--font-mono)" fill="#7dd3fc">SCL_RST_SLV_EN=1</tspan> → 硬件自动发 SCL 脉冲清出卡死字节！</text>
-        <text x="44" y="370" fill="#fbbf24" font-size="11.5">• 附赠防超时：设 <tspan font-family="var(--font-mono)" fill="#7dd3fc">I2C_TIME_OUT_REG</tspan> 防从机无限期拉伸，超时触发 <tspan font-family="var(--font-mono)" fill="#7dd3fc">TIME_OUT_INT</tspan> 通知软件干预！</text>
+        <text x="44" y="308" fill="#e2e8f0" font-size="12">硬件救活寄存器 <tspan fill="#38bdf8" font-family="var(--font-mono)">I2C_SCL_SP_CONF_REG (+0x0080)</tspan>：</text>
+        <text x="44" y="338" fill="#cbd5e1" font-size="11">• 设 <tspan font-family="var(--font-mono)" fill="#7dd3fc">SCL_RST_SLV_NUM[5:1]=9</tspan> (最高31) → 置 <tspan font-family="var(--font-mono)" fill="#7dd3fc">SCL_RST_SLV_EN[0]=1</tspan> → 自动发 SCL 脉冲清卡死字节！</text>
+        <text x="44" y="370" fill="#fbbf24" font-size="11.5">• 附赠防超时：设 <tspan font-family="var(--font-mono)" fill="#7dd3fc">I2C_TO_REG (+0x000C, 2^TIME_OUT_VALUE 周期)</tspan> 防从机无限拉伸，超时报 <tspan font-family="var(--font-mono)" fill="#7dd3fc">TIME_OUT_INT</tspan>！</text>
       </svg>`;
     }
   };
@@ -4197,19 +4394,31 @@ function selectSection(id) {
   /* ---------- Ch28 I2S (I2S0 0x6000_F000 / I2S1 0x6002_D000) ---------- */
   APP.i2s = {
     unit: 0, clkSel: 2, fmt: 0, slots: 2, bits: 16, fsKhz: 48,
-    pdmMode: 0, compand: 0,
+    pdmMode: 0, tdmEn: 1, pcmBypass: 1, pcmConf: 0,
     log: 'I2S 就绪：I2S0(0x6000_F000) 支持 TDM+PDM，I2S1(0x6002_D000) 仅 TDM (无 PDM！)！'
   };
   function regI2sTxConf() {
     return {
       name:`I2S${APP.i2s.unit}_TX_CONF_REG`, addr:APP.i2s.unit===0?'0x6000_F024':'0x6002_D024', reset:'0x0000_B200',
-      get:()=>((APP.i2s.compand===0?1:0)<<12) | ((APP.i2s.compand&3)<<10) | (1<<8) | ((APP.i2s.pdmMode?1:0)<<7) | ((APP.i2s.fmt===0?0:1)<<5),
-      set:v=>{ APP.i2s.compand = ((v>>>12)&1) ? 0 : (((v>>>10)&3)||1); },
+      get:()=>(((APP.i2s.pdmMode?1:0)<<20) | ((APP.i2s.tdmEn&1)<<19) | (1<<15) | (1<<13) | ((APP.i2s.pcmBypass&1)<<12) | ((APP.i2s.pcmConf&3)<<10) | (1<<9)) >>> 0,
+      set:v=>{
+        const wantPdm = (v>>>20)&1;
+        if (wantPdm && APP.i2s.unit === 1) { setTicker('🚨 I2S1 无硬件 PDM 模块！请切至 I2S0！'); APP.i2s.pdmMode = 0; }
+        else APP.i2s.pdmMode = wantPdm ? 2 : 0;
+        APP.i2s.tdmEn = (v>>>19)&1;
+        APP.i2s.pcmBypass = (v>>>12)&1;
+        APP.i2s.pcmConf = (v>>>10)&3;
+        if ((v>>>8)&1) setTicker('✅ I2S_TX_UPDATE=1 (R/W/SC)：已将 APB 域配置同步至 I2S TX 时钟域！');
+      },
       fields:[
-        { hi:12, lo:12, name:'TX_PCM_BYPASS', acc:'R/W', desc:'1=旁路硬件压扩(默认), 0=启用 A-law/µ-law 硬件压扩' },
-        { hi:11, lo:10, name:'TX_PCM_CONF', acc:'R/W', desc:'0=解压(8→16b), 1=压缩(16→8b), 2=µ-law, 3=A-law', opts:{0:'0: 解压',1:'1: 压缩',2:'2: µ-law',3:'3: A-law'} },
-        { hi:8, lo:8, name:'TX_UPDATE', acc:'R/W/SC', desc:'写 1 将 APB 域配置同步至 I2S TX 时钟域 (硬件自动清零!)' },
-        { hi:7, lo:7, name:'TX_PDM_EN', acc:'R/W', desc:'PDM 发送使能 (⚠️ 仅 I2S0 具备硬件 PDM!)' }
+        { hi:20, lo:20, name:'I2S_TX_PDM_EN', acc:'R/W', desc:'1=使能 I2S PDM TX 模式 (⚠️ 仅 I2S0 具备硬件 PDM!)' },
+        { hi:19, lo:19, name:'I2S_TX_TDM_EN', acc:'R/W', desc:'1=使能 I2S TDM 多通道 TX 模式' },
+        { hi:15, lo:15, name:'I2S_TX_LEFT_ALIGN', acc:'R/W', desc:'1=左对齐模式(复位=1), 0=右对齐模式' },
+        { hi:13, lo:13, name:'I2S_TX_STOP_EN', acc:'R/W', desc:'1=TX FIFO 为空时停止输出 BCK/WS (复位=1)' },
+        { hi:12, lo:12, name:'I2S_TX_PCM_BYPASS', acc:'R/W', desc:'1=旁路硬件压扩(复位=1), 0=启用 A-law/µ-law 硬件压扩' },
+        { hi:11, lo:10, name:'I2S_TX_PCM_CONF', acc:'R/W', desc:'压扩算法配置 (p.1011: 0=A-law解压缩, 1=A-law压缩, 2=µ-law解压缩, 3=µ-law压缩)', opts:{0:'0: A-law 解压缩',1:'1: A-law 压缩',2:'2: µ-law 解压缩',3:'3: µ-law 压缩'} },
+        { hi:9, lo:9, name:'I2S_TX_MONO_FST_VLD', acc:'R/W', desc:'单声道模式下首通道数据有效 (复位=1)' },
+        { hi:8, lo:8, name:'I2S_TX_UPDATE', acc:'R/W/SC', desc:'写 1 将 APB 域寄存器同步至 I2S TX 时钟域 (硬件自动清零!)' }
       ]
     };
   }
@@ -4218,13 +4427,14 @@ function selectSection(id) {
     const mclk = APP.i2s.fsKhz * 1000 * 256;
     const nDiv = Math.max(2, Math.min(255, Math.floor(fSrc / mclk)));
     return {
-      name:`I2S${APP.i2s.unit}_TX_CLKM_CONF_REG`, addr:APP.i2s.unit===0?'0x6000_F02C':'0x6002_D02C', reset:'0x0000_0002',
-      get:()=>(((APP.i2s.clkSel & 3) << 27) | (1 << 26) | (nDiv & 0xFF)) >>> 0,
+      name:`I2S${APP.i2s.unit}_TX_CLKM_CONF_REG`, addr:APP.i2s.unit===0?'0x6000_F034':'0x6002_D034', reset:'0x0000_0002',
+      get:()=>((1 << 29) | ((APP.i2s.clkSel & 3) << 27) | (1 << 26) | (nDiv & 0xFF)) >>> 0,
       set:v=>{ APP.i2s.clkSel = (v >>> 27) & 3; },
       fields:[
-        { hi:28, lo:27, name:'TX_CLK_SEL', acc:'R/W', desc:'I2S 主时钟源 (注: 仅支持 PLL_D2 240M / PLL_F160M / XTAL / MCLK_IN)', opts:{0:'0: XTAL 40MHz',1:'1: PLL_D2 240MHz',2:'2: PLL_F160M 160MHz',3:'3: 外部 MCLK_IN'} },
-        { hi:26, lo:26, name:'TX_CLK_ACTIVE', acc:'R/W', desc:'使能 TX 模块时钟' },
-        { hi:7, lo:0, name:'TX_CLKM_DIV_NUM', acc:'R/W', desc:'整数分频 N (须 ≥2；特殊编码: 0→256, 1→257!)' }
+        { hi:29, lo:29, name:'I2S_CLK_EN', acc:'R/W', desc:'使能寄存器时钟门控' },
+        { hi:28, lo:27, name:'I2S_TX_CLK_SEL', acc:'R/W', desc:'I2S TX 主时钟源选择 (p.1013)', opts:{0:'0: XTAL_CLK 40MHz',1:'1: PLL_D2_CLK 240MHz',2:'2: PLL_F160M_CLK 160MHz',3:'3: 外部 I2S_MCLK_in'} },
+        { hi:26, lo:26, name:'I2S_TX_CLK_ACTIVE', acc:'R/W', desc:'使能 I2S TX 单元时钟' },
+        { hi:7, lo:0, name:'I2S_TX_CLKM_DIV_NUM', acc:'R/W', desc:'整数分频 N (p.990 特殊编码: 写 0→N=256, 写 1→N=2, 2..255→原值; 复位=2)' }
       ]
     };
   }
@@ -4234,7 +4444,7 @@ function selectSection(id) {
     setSlots(n){ APP.i2s.slots=n; renderAll(); },
     setFs(k){ APP.i2s.fsKhz=k; renderAll(); },
     setPdm(m){ if(APP.i2s.unit===1&&m>0){ setTicker('🚨 TRM 硬限制：仅 I2S0 具备 PDM 编解码器，I2S1 无 PDM！已切换至 I2S0'); APP.i2s.unit=0; } APP.i2s.pdmMode=m; renderAll(); },
-    setComp(c){ APP.i2s.compand=c; renderAll(); }
+    setComp(c){ APP.i2s.pcmBypass = c ? 0 : 1; APP.i2s.pcmConf = c ? 1 : 0; renderAll(); }
   };
   SECTIONS.e28_1 = {
     meta:'TRM 第 28 章 I2S 控制器 (I2S0 0x6000_F000 / I2S1 0x6002_D000, p.957)',
@@ -4243,7 +4453,7 @@ function selectSection(id) {
       <div class="analogy-card"><h4>🎵 大白话：最高 16 声道“数字音频高速公路”，44.1kHz / 48kHz 精准无漂移！</h4>
         ESP32-S3 配有 <b>I2S0 和 I2S1</b>，每路支持全双工 <b>TDM 最多 16 个通道槽 (Slot)</b>，兼容 <b>Philips 标准 I2S、MSB 左对齐、PCM 短/长帧同步</b>，支持 8/16/24/32-bit 采样，直接通过 GDMA (ID=3/4) 零 CPU 搬运音频流！</div>
       <div class="pitfall-box"><h4>🚨 I2S 时钟分频与同步 3 个坑</h4>
-        1. <b>整数分频 <code>CLKM_DIV_NUM</code> 特殊编码</b>：必须 <code>≥ 2</code>，写 <b>0 实际等于 256</b>，写 <b>1 实际等于 257</b>！小数部分通过 <code>CLKM_DIV_CONF_REG</code> 的 <code>YN1/X/Y/Z</code> 实现精确 <code>N + b/a</code>（轻松合成 44.1kHz×256 = 11.2896MHz）！<br>
+        1. <b>整数分频 <code>CLKM_DIV_NUM</code> 特殊编码 (p.990)</b>：有效范围 <code>2..256</code>，写 <b>0 实际等于 256</b>，写 <b>1 实际等于 2</b>！小数部分通过 <code>CLKM_DIV_CONF_REG (+0x38/0x3C)</code> 的 <code>YN1/X/Y/Z</code> 实现精确 <code>N + b/a</code>（轻松合成 44.1kHz×256 = 11.2896MHz）！<br>
         2. <b>改完寄存器必置 <code>TX_UPDATE=1 / RX_UPDATE=1</code></b>（R/W/SC 自清零），否则时钟域内不生效！<br>
         3. <b>ESP32-S3 已无 APLL</b>：用 160MHz/240MHz PLL + 精密分数分频替代了旧 ESP32 的 APLL。</div>`,
     registers:()=>[regI2sTxConf(), regI2sClkm()],
@@ -4295,7 +4505,7 @@ function selectSection(id) {
         `<button class="mini-btn ${s.unit===1?'active':''}" onclick="I2S_UI.setUnit(1)">I2S1 (仅 TDM · 无 PDM ❌)</button>` +
         `<button class="mini-btn ${s.pdmMode===1?'active':''}" onclick="I2S_UI.setPdm(1)">🎙️ PDM→PCM 录音</button>` +
         `<button class="mini-btn ${s.pdmMode===2?'active':''}" onclick="I2S_UI.setPdm(2)">🔊 PCM→PDM 播放</button>` +
-        `<button class="mini-btn ${s.compand>0?'active':''}" onclick="I2S_UI.setComp(${s.compand===0?3:0})">压扩: ${s.compand?'A-law 16↔8b':'旁路'}</button>`;
+        `<button class="mini-btn ${!s.pcmBypass?'active':''}" onclick="I2S_UI.setComp(${s.pcmBypass?1:0})">压扩: ${!s.pcmBypass?'A-law 16↔8b':'旁路'}</button>`;
       host.innerHTML = `<svg viewBox="0 0 820 430">
         <text x="410" y="24" text-anchor="middle" fill="#f8fafc" font-weight="800" font-size="14">I2S0 硬件 PDM 编解码流水线 &amp; G.711 A/µ-law 压扩对比</text>
         <rect x="24" y="54" width="374" height="176" rx="9" fill="#162033" stroke="#22c55e" stroke-width="2"/>
@@ -4316,38 +4526,43 @@ function selectSection(id) {
         <text x="44" y="284" fill="#c084fc" font-weight="800" font-size="12.5">PDM 双麦克风接线秘诀：</text>
         <text x="44" y="316" fill="#e2e8f0" font-size="12">• 仅需 2 根 GPIO（PDM_CLK + PDM_DIN）：左麦 SEL 接 GND（上升沿输出），右麦 SEL 接 VDD（下降沿输出），</text>
         <text x="44" y="344" fill="#e2e8f0" font-size="12">  共用同一根 DIN 线即可实现立体声录音！省下传统 I2S 麦克风的 WS 线，极适合智能音箱/语音唤醒产品。</text>
-        <text x="44" y="376" class="svg-dim">当前状态：压扩模式 = ${s.compand?'A-law 压缩/解压激活':'已旁路 (直出线性 PCM)'}</text>
+        <text x="44" y="376" class="svg-dim">当前状态：压扩模式 = ${!s.pcmBypass?'A-law/µ-law 压扩激活':'已旁路 (直出线性 PCM)'}</text>
       </svg>`;
     }
   };
 
   /* ---------- Ch29 LCD_CAM (0x6004_1000) ---------- */
   APP.lcd = {
-    mode: 0, width16: 1, clkSel: 3, divN: 8, yuvConv: 1, cam16: 0,
+    mode: 0, width16: 1, clkSel: 3, divN: 8, equSys: 0, clkcntN: 1, yuvConv: 1, cam16: 0, camVhDe: 0, camStart: 0, camByteLen: 0x0FFF,
     log: 'LCD_CAM 就绪：0x6004_1000，单外设统一集成 8/16-bit RGB/I8080/MOTO6800 屏驱动 + DVP 摄像头 + 硬件 YUV↔RGB！'
   };
   function regLcdClk() {
     return {
-      name:'LCD_CAM_LCD_CLOCK_REG', addr:'0x6004_1000', reset:'0x0008_0843',
-      get:()=>(((APP.lcd.clkSel & 3) << 29) | (1 << 19) | ((APP.lcd.divN & 0xFF) << 9) | 0x43) >>> 0,
-      set:v=>{ APP.lcd.clkSel = (v >>> 29) & 3; APP.lcd.divN = Math.max(2, (v >>> 9) & 0xFF); },
+      name:'LCD_CAM_LCD_CLOCK_REG', addr:'0x6004_1000', reset:'0x0000_0843',
+      get:()=>(((APP.lcd.clkSel & 3) << 29) | ((APP.lcd.divN & 0xFF) << 9) | ((APP.lcd.equSys & 1) << 6) | (APP.lcd.clkcntN & 0x3F)) >>> 0,
+      set:v=>{ APP.lcd.clkSel = (v >>> 29) & 3; APP.lcd.divN = (v >>> 9) & 0xFF; APP.lcd.equSys = (v >>> 6) & 1; APP.lcd.clkcntN = Math.max(1, v & 0x3F); },
       fields:[
+        { hi:31, lo:31, name:'LCD_CAM_CLK_EN', acc:'R/W', desc:'强制打开配置寄存器时钟门控' },
         { hi:30, lo:29, name:'LCD_CLK_SEL', acc:'R/W', desc:'LCD 时钟源 (0=关, 1=XTAL 40M, 2=PLL_D2 240M, 3=PLL_F160M 160M)', opts:{0:'0: 关闭',1:'1: XTAL 40M',2:'2: PLL_D2 240M',3:'3: PLL_F160M 160M'} },
-        { hi:16, lo:9, name:'LCD_CLKM_DIV_NUM', acc:'R/W', desc:'整数分频 N (决定 RGB PCLK / I8080 WR 速率)' },
-        { hi:5, lo:0, name:'LCD_CLKCNT_N', acc:'R/W', desc:'像素时钟二次分频 N+1' }
+        { hi:16, lo:9, name:'LCD_CLKM_DIV_NUM', acc:'R/W', desc:'主分频整数 N (复位=4；0→256, 1→2, 其它→原值)' },
+        { hi:6, lo:6, name:'LCD_CLK_EQU_SYSCLK', acc:'R/W', desc:'1=f_PCLK 等于 f_LCD_CLK(复位=1), 0=再除以 (CLKCNT_N+1)' },
+        { hi:5, lo:0, name:'LCD_CLKCNT_N', acc:'R/W', desc:'像素时钟二次分频 N+1 (复位=3，严禁配 0!)' }
       ]
     };
   }
   function regLcdUser() {
     return {
       name:'LCD_CAM_LCD_USER_REG', addr:'0x6004_1014', reset:'0x0000_0001',
-      get:()=>((APP.lcd.width16?1:0)<<13) | (1<<24) | (1<<20),
-      set:v=>{ APP.lcd.width16 = (v >>> 13) & 1; if ((v>>>20)&1) setTicker('✅ LCD_UPDATE=1 已将新配置同步进 LCD 时钟域！'); },
+      get:()=>((1<<24) | ((APP.lcd.width16?1:0)<<23) | 1) >>> 0,
+      set:v=>{ APP.lcd.width16 = (v >>> 23) & 1; if ((v>>>20)&1) setTicker('✅ LCD_UPDATE[20]=1 已将新配置同步进 LCD 时钟域！'); },
       fields:[
+        { hi:28, lo:28, name:'LCD_RESET', acc:'WO', desc:'写 1 复位 LCD 发送控制单元 (硬件自清)' },
         { hi:27, lo:27, name:'LCD_START', acc:'R/W', desc:'写 1 启动一帧或连续 RGB/I8080 传输' },
-        { hi:24, lo:24, name:'LCD_DOUT', acc:'R/W', desc:'使能数据相位 DOUT' },
-        { hi:20, lo:20, name:'LCD_UPDATE', acc:'R/W/SC', desc:'🔥 改完 LCD 寄存器必写 1 同步进时钟域！' },
-        { hi:13, lo:13, name:'LCD_2BYTE_EN', acc:'R/W', desc:'0=8-bit 并口总线, 1=16-bit 并口总线 (RGB565 单拍一像素!)', opts:{0:'0: 8-bit 总线',1:'1: 16-bit 总线'} }
+        { hi:24, lo:24, name:'LCD_DOUT', acc:'R/W', desc:'使能数据输出阶段 DOUT' },
+        { hi:23, lo:23, name:'LCD_2BYTE_EN', acc:'R/W', desc:'bit[23] 总线位宽：0=8-bit 并口, 1=16-bit 并口 (RGB565 单拍一像素!)', opts:{0:'0: 8-bit 总线',1:'1: 16-bit 总线'} },
+        { hi:20, lo:20, name:'LCD_UPDATE', acc:'R/W', desc:'🔥 改完 LCD 寄存器必写 1 同步进时钟域 (硬件清零)！' },
+        { hi:13, lo:13, name:'LCD_ALWAYS_OUT_EN', acc:'R/W', desc:'I8080/6800 持续输出模式使能' },
+        { hi:12, lo:0, name:'LCD_DOUT_CYCLELEN', acc:'R/W', desc:'定长模式 DOUT 周期数 - 1 (复位=1)' }
       ]
     };
   }
@@ -4416,12 +4631,25 @@ function selectSection(id) {
         2. 修改摄像头配置后记得写 <b><code>LCD_CAM_CAM_CTRL_REG[4] (CAM_UPDATE) = 1</code></b> 同步生效！</div>`,
     registers:()=>[{
       name:'LCD_CAM_CAM_CTRL_REG', addr:'0x6004_1004', reset:'0x0000_0800',
-      get:()=>((APP.lcd.yuvConv?1:0)<<10) | (1<<4) | 0x800,
-      set:v=>{ APP.lcd.yuvConv = (v >>> 10) & 1; },
+      get:()=>((APP.lcd.clkSel & 3) << 29) | (4 << 9) | (1 << 8),
+      set:v=>{ APP.lcd.clkSel = (v >>> 29) & 3; if ((v>>>4)&1) setTicker('✅ CAM_UPDATE[4]=1 已同步摄像头时钟与控制配置！'); },
       fields:[
-        { hi:11, lo:11, name:'CAM_CLK_SEL_BIT', acc:'R/W', desc:'CAM 模块控制/复位配置区' },
-        { hi:10, lo:10, name:'CAM_VH_DE_MODE_EN', acc:'R/W', desc:'1=同时使用 VSYNC+HSYNC+DE，0=仅用 VSYNC+HSYNC (传统 DVP)' },
-        { hi:4, lo:4, name:'CAM_UPDATE', acc:'R/W/SC', desc:'🔥 写 1 同步摄像头新配置至 CAM 时钟域！' }
+        { hi:30, lo:29, name:'CAM_CLK_SEL', acc:'R/W', desc:'CAM 主机输出 XCLK 时钟源 (0=关, 1=XTAL 40M, 2=PLL_D2, 3=PLL_F160M)', opts:{0:'0: 关闭',1:'1: XTAL 40M',2:'2: PLL_D2',3:'3: PLL_F160M'} },
+        { hi:16, lo:9, name:'CAM_CLKM_DIV_NUM', acc:'R/W', desc:'CAM_CLK 整数分频 N (复位=4)' },
+        { hi:8, lo:8, name:'CAM_VS_EOF_EN', acc:'R/W', desc:'1=由 CAM_VSYNC 帧同步生成 GDMA in_suc_eof' },
+        { hi:4, lo:4, name:'CAM_UPDATE', acc:'R/W', desc:'🔥 写 1 同步摄像头新配置至 CAM 时钟域 (硬件清零)！' }
+      ]
+    }, {
+      name:'LCD_CAM_CAM_CTRL1_REG', addr:'0x6004_1008', reset:'0x0000_0000',
+      get:()=>(((APP.lcd.camStart&1)<<29) | ((APP.lcd.camVhDe&1)<<28) | ((APP.lcd.cam16&1)<<24) | (1<<23) | (APP.lcd.camByteLen & 0xFFFF)) >>> 0,
+      set:v=>{ APP.lcd.camStart=(v>>>29)&1; APP.lcd.camVhDe=(v>>>28)&1; APP.lcd.cam16=(v>>>24)&1; APP.lcd.camByteLen=v&0xFFFF; },
+      fields:[
+        { hi:31, lo:30, name:'CAM_AFIFO/MOD_RESET', acc:'WO', desc:'bit[31] 复位 Async Rx FIFO，bit[30] 复位 Camera 控制模块' },
+        { hi:29, lo:29, name:'CAM_START', acc:'R/W', desc:'Camera 接收采集启动使能' },
+        { hi:28, lo:28, name:'CAM_VH_DE_MODE_EN', acc:'R/W', desc:'bit[28] 同步线模式：1=VSYNC+HSYNC+DE 同时有效, 0=仅 VSYNC+DE 模式(此时禁用YUV转换!)' },
+        { hi:24, lo:24, name:'CAM_2BYTE_EN', acc:'R/W', desc:'0=8-bit DVP 输入, 1=16-bit DVP 输入', opts:{0:'0: 8-bit DVP',1:'1: 16-bit DVP'} },
+        { hi:23, lo:23, name:'CAM_VSYNC_FILTER_EN', acc:'R/W', desc:'使能 CAM_VSYNC 硬件毛刺滤波' },
+        { hi:15, lo:0, name:'CAM_REC_DATA_BYTELEN', acc:'R/W', desc:'单次触发 GDMA EOF 的接收字节数 - 1' }
       ]
     }],
     renderStage(host, tb) {
@@ -4462,35 +4690,38 @@ function selectSection(id) {
   /* ---------- Ch30 SPI (SPI0/1 + GP-SPI2 0x6002_4000 + GP-SPI3 0x6002_5000) ---------- */
   APP.spi = {
     ctrl: 2, lines: 8, ddr: 0, iomux: 1, segDma: 1, phase: 0, mhz: 80,
+    confBitlen: 0, userReg: 0xF80000C0,
     log: 'SPI 就绪：GP-SPI2(FSPI, 0x6002_4000) 支持 8线 Octal + DDR + 6 CS + 分段 DMA；GP-SPI3 最高仅 4 线无分段 DMA！'
   };
   function regSpiCmd() {
     return {
       name:`SPI${APP.spi.ctrl}_CMD_REG`, addr:APP.spi.ctrl===2?'0x6002_4000':'0x6002_5000', reset:'0x0000_0000',
-      get:()=>0,
+      get:()=>APP.spi.confBitlen & 0x3FFFF,
       set:v=>{
-        if ((v>>>18)&1) setTicker('✅ SPI_UPDATE=1：已将 APB 域配置同步至 SPI 内核时钟域！');
-        if ((v>>>24)&1) { APP.spi.phase = (APP.spi.phase + 1) % 4; setTicker('⚡ SPI_USR=1：启动一笔主控通信事务！'); }
+        APP.spi.confBitlen = v & 0x3FFFF;
+        if ((v>>>23)&1) setTicker('✅ SPI_UPDATE[23]=1 (WT)：已将 APB 域配置同步至 SPI 内核时钟域！');
+        if ((v>>>24)&1) { APP.spi.phase = (APP.spi.phase + 1) % 4; setTicker('⚡ SPI_USR[24]=1：启动一笔主控通信事务！'); }
       },
       fields:[
         { hi:24, lo:24, name:'SPI_USR', acc:'R/W/SC', desc:'写 1 启动用户自定义事务 (CMD→ADDR→DUMMY→DOUT/DIN)，完成自动清零' },
-        { hi:23, lo:23, name:'SPI_CONF_BITLEN', acc:'R/W', desc:'分段 DMA 模式下每段配置寄存器块长度控制区' },
-        { hi:18, lo:18, name:'SPI_UPDATE', acc:'WT', desc:'🔥 必写！改完 SPI 时序/控制寄存器后先写 1 同步，再置 SPI_USR=1！' }
+        { hi:23, lo:23, name:'SPI_UPDATE', acc:'WT', desc:'🔥 bit[23] 必写！改完 SPI 时序/控制寄存器后先写 1 同步进核心域，再置 SPI_USR=1！' },
+        { hi:17, lo:0, name:'SPI_CONF_BITLEN', acc:'R/W', desc:'18-bit 分段配置 DMA (CONF 阶段) 的位长度 (仅 GP-SPI2 支持)' }
       ]
     };
   }
   function regSpiUser() {
     return {
       name:`SPI${APP.spi.ctrl}_USER_REG`, addr:APP.spi.ctrl===2?'0x6002_4010':'0x6002_5010', reset:'0x8000_00C0',
-      get:()=>0x800000C0 | (1<<27) | (1<<28) | (1<<29) | (1<<30),
-      set:()=>{},
+      get:()=>APP.spi.userReg >>> 0,
+      set:v=>{ APP.spi.userReg = v >>> 0; },
       fields:[
-        { hi:31, lo:31, name:'SPI_USR_COMMAND', acc:'R/W', desc:'1=使能 CMD 命令阶段 (默认1)' },
+        { hi:31, lo:31, name:'SPI_USR_COMMAND', acc:'R/W', desc:'1=使能 CMD 命令阶段 (复位默认=1)' },
         { hi:30, lo:30, name:'SPI_USR_ADDR', acc:'R/W', desc:'1=使能 ADDR 地址阶段 (最高 32-bit)' },
         { hi:29, lo:29, name:'SPI_USR_DUMMY', acc:'R/W', desc:'1=使能 DUMMY 空周期阶段 (高速读 Flash/屏常用)' },
         { hi:28, lo:28, name:'SPI_USR_MISO', acc:'R/W', desc:'1=使能 DIN 接收数据阶段' },
         { hi:27, lo:27, name:'SPI_USR_MOSI', acc:'R/W', desc:'1=使能 DOUT 发送数据阶段' },
-        { hi:7, lo:6, name:'SPI_CS_HOLD/SETUP', acc:'R/W', desc:'自动片选提前建立与结束保持周期 (默认11)' }
+        { hi:7, lo:7, name:'SPI_CS_SETUP', acc:'R/W', desc:'片选 CS 提前建立时间使能 (复位默认=1)' },
+        { hi:6, lo:6, name:'SPI_CS_HOLD', acc:'R/W', desc:'片选 CS 结束保持时间使能 (复位默认=1)' }
       ]
     };
   }
@@ -4556,7 +4787,7 @@ function selectSection(id) {
       <div class="analogy-card"><h4>⚙️ 大白话：一笔 SPI 事务拆成 4 节自由拼装，还能让 DMA 自己改寄存器连发多笔命令！</h4>
         硬件主机按 <b><code>CMD → ADDR → DUMMY → DOUT/DIN</code></b> 四个可裁剪阶段自动执行（全可开关）；发 64B 以内直接写 <code>W0..W15</code>，发整屏图像走 GDMA！</div>
       <div class="pitfall-box"><h4>🚨 SPI 高速通信两个必知技巧</h4>
-        1. <b>先 <code>SPI_UPDATE=1</code> 再 <code>SPI_USR=1</code></b>：每次改完时钟、位宽或阶段配置后，必须写 <code>SPI_CMD_REG[18] (SPI_UPDATE)=1</code> 把 APB 寄存器同步进 SPI 内核域，再写 <code>SPI_USR=1</code> 启动！<br>
+        1. <b>先 <code>SPI_UPDATE=1</code> 再 <code>SPI_USR=1</code></b>：每次改完时钟、位宽或阶段配置后，必须写 <code>SPI_CMD_REG[23] (SPI_UPDATE)=1</code> 把 APB 寄存器同步进 SPI 内核域，再写 <code>SPI_USR[24]=1</code> 启动！<br>
         2. <b>高速读数据采样相位补偿</b>：走 GPIO Matrix 跑 ≥26MHz 时信号延迟变大，硬件提供 <code>SPI_DIN_MODE / SPI_DIN_NUM</code> 自动把输入采样点后移半拍/多拍，消除高位错码！</div>`,
     registers:()=>[regSpiCmd(), regSpiUser()],
     renderStage(host, tb) {
@@ -4591,18 +4822,23 @@ function selectSection(id) {
 
   /* ---------- Ch31 TWAI / CAN 2.0B (0x6002_B000) ---------- */
   APP.twai = {
-    modeReg: 0x01, kbps: 500, filterSingle: 0, tec: 0, rec: 0, busOff: false,
+    modeReg: 0x01, kbps: 500, sjw: 3, brp: 3, t1: 15, t2: 4, samp: 0,
+    filterSingle: 0, tec: 0, rec: 0, busOff: false,
     acr: 0x123, amr: 0x00F, testId: 0x125,
-    log: 'TWAI 就绪：0x6002_B000，兼容 ISO 11898-1 CAN 2.0B (最高 1Mbps，不支持 CAN-FD！)，BRP 扩展为 14-bit！'
+    log: 'TWAI 就绪：0x6002_B000，兼容 ISO 11898-1 CAN 2.0B (最高 1Mbps，不支持 CAN-FD！)，BRP 扩展为 13-bit ([12:0])！'
   };
   function twaiTiming() {
-    const map = { 125:{brp:15,t1:15,t2:4}, 250:{brp:7,t1:15,t2:4}, 500:{brp:3,t1:15,t2:4}, 1000:{brp:1,t1:15,t2:4} };
-    const p = map[APP.twai.kbps] || map[500];
-    const bt0 = ((3 << 14) | (p.brp & 0x3FFF)) >>> 0;
-    const bt1 = ((((p.t2 - 1) & 7) << 4) | ((p.t1 - 1) & 0xF)) >>> 0;
-    const tqNs = (2 * (p.brp + 1) / 80) * 1000;
-    const sp = ((1 + p.t1) / (1 + p.t1 + p.t2)) * 100;
-    return { ...p, bt0, bt1, tqNs, sp };
+    const brp = APP.twai.brp & 0x1FFF;
+    const sjw = APP.twai.sjw & 3;
+    const t1 = Math.max(1, Math.min(16, APP.twai.t1));
+    const t2 = Math.max(1, Math.min(8, APP.twai.t2));
+    const bt0 = ((sjw << 14) | brp) >>> 0;
+    const bt1 = (((APP.twai.samp & 1) << 7) | (((t2 - 1) & 7) << 4) | ((t1 - 1) & 0xF)) >>> 0;
+    const tqNs = (2 * (brp + 1) / 80) * 1000;
+    const totalTq = 1 + t1 + t2;
+    const sp = ((1 + t1) / totalTq) * 100;
+    const realKbps = Math.round(1e6 / (totalTq * tqNs));
+    return { brp, sjw, t1, t2, totalTq, realKbps, bt0, bt1, tqNs, sp };
   }
   function regTwaiMode() {
     return {
@@ -4621,10 +4857,11 @@ function selectSection(id) {
     const t = twaiTiming();
     return {
       name:'TWAI_BUS_TIMING_0_REG', addr:'0x6002_B018', reset:'0x0000_0000',
-      get:()=>t.bt0, set:()=>{},
+      get:()=>t.bt0,
+      set:v=>{ APP.twai.sjw = (v >>> 14) & 3; APP.twai.brp = v & 0x1FFF; },
       fields:[
         { hi:15, lo:14, name:'TWAI_SYNC_JUMP_WIDTH', acc:'R/W', desc:'同步跳转宽度 SJW = (val + 1) × tq (1~4 TQ)' },
-        { hi:13, lo:0, name:'TWAI_BAUD_PRESC', acc:'R/W', desc:'🔥 ESP32-S3 为 14-bit BRP！tq = 2 × (BRP + 1) / 80MHz (轻松支持超低速 CAN!)' }
+        { hi:12, lo:0, name:'TWAI_BAUD_PRESC', acc:'R/W', desc:'🔥 ESP32-S3 为 13-bit BRP ([12:0], bit13 保留)！tq = 2 × (BRP + 1) / 80MHz' }
       ]
     };
   }
@@ -4632,7 +4869,8 @@ function selectSection(id) {
     const t = twaiTiming();
     return {
       name:'TWAI_BUS_TIMING_1_REG', addr:'0x6002_B01C', reset:'0x0000_0000',
-      get:()=>t.bt1, set:()=>{},
+      get:()=>t.bt1,
+      set:v=>{ APP.twai.samp = (v >>> 7) & 1; APP.twai.t2 = ((v >>> 4) & 7) + 1; APP.twai.t1 = (v & 0xF) + 1; },
       fields:[
         { hi:7, lo:7, name:'TWAI_TIME_SAMP', acc:'R/W', desc:'0=采样1次(高速推荐), 1=采样3次(低速抗干扰)' },
         { hi:6, lo:4, name:'TWAI_TIME_SEG2', acc:'R/W', desc:'TSEG2 = (val + 1) × tq (1~8 TQ)' },
@@ -4641,7 +4879,12 @@ function selectSection(id) {
     };
   }
   window.TWAI_UI = {
-    setKbps(k){ APP.twai.kbps = k; renderAll(); },
+    setKbps(k){
+      const map = { 125:{brp:15,t1:15,t2:4}, 250:{brp:7,t1:15,t2:4}, 500:{brp:3,t1:15,t2:4}, 1000:{brp:1,t1:15,t2:4} };
+      const p = map[k] || map[500];
+      APP.twai.kbps = k; APP.twai.brp = p.brp; APP.twai.t1 = p.t1; APP.twai.t2 = p.t2; APP.twai.sjw = 3;
+      renderAll();
+    },
     toggleFilter(){ APP.twai.filterSingle ^= 1; renderAll(); },
     setTestId(id){ APP.twai.testId = id; renderAll(); },
     addErr(n){
@@ -4684,11 +4927,11 @@ function selectSection(id) {
     }
   };
   SECTIONS.e31_2 = {
-    meta:'TRM 第 31 章 TWAI 14-bit BRP 位时序 & Bus-Off 错误恢复状态机',
-    modes:['14-bit BRP (tq=2(BRP+1)/80M) · TEC/REC 状态机 & 128×11 Bus-Off 恢复'],
+    meta:'TRM 第 31 章 TWAI 13-bit BRP 位时序 & Bus-Off 错误恢复状态机',
+    modes:['13-bit BRP (tq=2(BRP+1)/80M) · TEC/REC 状态机 & 128×11 Bus-Off 恢复'],
     guide:()=>`
       <div class="analogy-card"><h4>⏱️ 大白话：CAN 波特率讲究“采样点对齐”，总线撞错太多会进“小黑屋 (Bus-Off)”自保！</h4>
-        ESP32-S3 将 <code>BUS_TIMING_0_REG</code> 中的 <b><code>BAUD_PRESC</code> 扩展到了 14-bit (<code>[13:0]</code>)</b>（旧 SJA1000 仅 6-bit），<code>SJW</code> 移到了 <code>[15:14]</code>！公式 <code>tq = 2·(BRP+1) / 80MHz</code>，推荐把采样点 <code>(1+TSEG1)/(1+TSEG1+TSEG2)</code> 设在 <b>75%~87.5%</b>！</div>
+        ESP32-S3 将 <code>BUS_TIMING_0_REG</code> 中的 <b><code>BAUD_PRESC</code> 扩展到了 13-bit (<code>[12:0]</code>, bit13 保留)</b>（旧 SJA1000 仅 6-bit），<code>SJW</code> 移到了 <code>[15:14]</code>！公式 <code>tq = 2·(BRP+1) / 80MHz</code>，推荐把采样点 <code>(1+TSEG1)/(1+TSEG1+TSEG2)</code> 设在 <b>75%~87.5%</b>！</div>
       <div class="pitfall-box"><h4>🚨 Bus-Off 自动断网如何优雅恢复？</h4>
         当发送错误计数器 <b><code>TEC ≥ 256</code></b> 时，TWAI 立即进入 <b>Bus-Off</b> 脱离总线防止拖死全网，硬件自动置 <b><code>RESET_MODE=1</code> 且强制 <code>TEC=127</code></b>！软件检测到 <code>BUS_OFF_ST</code> 后，只需写 <code>RESET_MODE=0</code>，硬件就会自动开始监听并计数 <b>128 次连续 11 个隐性位</b>，数满自动清零 TEC 重连总线！</div>`,
     registers:()=>[regTwaiBt0(), regTwaiBt1()],
@@ -4699,9 +4942,9 @@ function selectSection(id) {
         `<button class="mini-btn tone-danger" onclick="TWAI_UI.addErr(64)">💥 注入总线错误 (+64 TEC)</button>` +
         (tw.busOff ? `<button class="mini-btn tone-ok" onclick="TWAI_UI.recover()">🔄 清 RESET_MODE=0 恢复总线</button>` : '');
       host.innerHTML = `<svg viewBox="0 0 820 430">
-        <text x="410" y="24" text-anchor="middle" fill="#f8fafc" font-weight="800" font-size="14">TWAI 位时序 (${tw.kbps} kbps · 20 TQ · 采样点 ${t.sp.toFixed(1)}%) &amp; 错误状态机</text>
+        <text x="410" y="24" text-anchor="middle" fill="#f8fafc" font-weight="800" font-size="14">TWAI 位时序 (${t.realKbps} kbps · ${t.totalTq} TQ · 采样点 ${t.sp.toFixed(1)}%) &amp; 错误状态机</text>
         <rect x="24" y="50" width="772" height="156" rx="9" fill="#0b1120" stroke="#06b6d4"/>
-        <text x="44" y="80" fill="#38bdf8" font-weight="800" font-size="12.5">1 Bit = 1 Sync + ${t.t1} TSEG1 + ${t.t2} TSEG2 = 20 TQ (1 TQ = ${t.tqNs.toFixed(0)} ns, BRP=${t.brp})</text>
+        <text x="44" y="80" fill="#38bdf8" font-weight="800" font-size="12.5">1 Bit = 1 Sync + ${t.t1} TSEG1 + ${t.t2} TSEG2 = ${t.totalTq} TQ (1 TQ = ${t.tqNs.toFixed(0)} ns, BRP[12:0]=${t.brp})</text>
         <rect x="44" y="98" width="44" height="54" rx="4" fill="#f59e0b"/>
         <text x="66" y="130" text-anchor="middle" fill="#0b1120" font-weight="800" font-size="11">SYNC(1)</text>
         <rect x="92" y="98" width="490" height="54" rx="4" fill="#162033" stroke="#22c55e" stroke-width="2"/>
@@ -4721,26 +4964,32 @@ function selectSection(id) {
   };
   RESET_HANDLERS.e31_2 = () => { APP.twai.tec = 0; APP.twai.rec = 0; APP.twai.busOff = false; APP.twai.modeReg = 1; };
 
-  /* ---------- Ch32 USB OTG (0x6008_0000, 外围控制 0x6003_9000) ---------- */
+  /* ---------- Ch32 USB OTG (0x6008_0000, PHY切换 RTC_CNTL_RTC_USB_CONF_REG 0x6000_8120) ---------- */
   APP.usb = {
-    role: 0, dmaMode: 1, phyOwner: 0,
+    role: 0, dmaMode: 1, phyOwner: 0, swHwSel: 1, padEn: 1,
     log: 'USB OTG 就绪：0x6008_0000，USB 2.0 Full-Speed 12Mbps / Low-Speed 1.5Mbps (无 High-Speed！)，与 USB_SERIAL_JTAG 共享内置 PHY！'
   };
-  function regUsbWrap() {
+  function regRtcUsbConf() {
     return {
-      name:'USB_WRAP_OTG_CONF_REG', addr:'0x6003_9000', reset:'0x0000_0000',
-      get:()=>((APP.usb.phyOwner?1:0)<<18) | (APP.usb.phyOwner?1:0),
-      set:v=>{ APP.usb.phyOwner = v & 1; },
+      name:'RTC_CNTL_RTC_USB_CONF_REG', addr:'0x6000_8120', reset:'0x0000_0000',
+      get:()=>(((APP.usb.swHwSel & 1) << 20) | ((APP.usb.phyOwner & 1) << 19) | ((APP.usb.padEn & 1) << 12)) >>> 0,
+      set:v=>{
+        APP.usb.swHwSel = (v >>> 20) & 1;
+        APP.usb.phyOwner = APP.usb.swHwSel ? ((v >>> 19) & 1) : 0;
+        APP.usb.padEn = (v >>> 12) & 1;
+      },
       fields:[
-        { hi:18, lo:18, name:'USB_PHY_SEL', acc:'R/W', desc:'内置 PHY 归属权覆盖 (0=USB_SERIAL_JTAG 默认, 1=切给 USB OTG!)', opts:{0:'0: USB_SERIAL_JTAG 独占',1:'1: USB OTG 独占'} },
-        { hi:0, lo:0, name:'USB_SRP_SESSEND_OVERRIDE', acc:'R/W', desc:'软控 OTG 会话与外接 PHY 桥接配置区' }
+        { hi:20, lo:20, name:'SW_HW_USB_PHY_SEL', acc:'R/W', desc:'1=允许软件通过 SW_USB_PHY_SEL 动态接管内置 PHY 归属, 0=由硬件 eFuse 决定(默认0)', opts:{0:'0: eFuse/硬件控制',1:'1: 软件寄存器控制'} },
+        { hi:19, lo:19, name:'SW_USB_PHY_SEL', acc:'R/W', desc:'当 bit[20]=1 时切换内置 PHY 归属 (Register 10.56 p.597)', opts:{0:'0: USB_SERIAL_JTAG 占用',1:'1: USB OTG 占用'} },
+        { hi:12, lo:12, name:'USB_PAD_ENABLE', acc:'R/W', desc:'GPIO19/20 USB 物理焊盘使能控制' },
+        { hi:11, lo:11, name:'USB_PAD_ENABLE_OVERRIDE', acc:'R/W', desc:'1=使用寄存器 bit[12] 覆盖 USB 焊盘使能' }
       ]
     };
   }
   window.USB_UI = {
     setRole(r){ APP.usb.role=r; renderAll(); },
     setDma(d){ APP.usb.dmaMode=d; renderAll(); },
-    togglePhy(){ APP.usb.phyOwner^=1; setTicker(APP.usb.phyOwner ? '🔌 已将内置 USB PHY 切给 USB OTG (注意：此时 GPIO19/20 无法再走内置 JTAG 调试!)' : '🔌 内置 USB PHY 归还给 USB_SERIAL_JTAG (免驱串口下载 + JTAG 调试恢复!)'); renderAll(); }
+    togglePhy(){ APP.usb.swHwSel=1; APP.usb.phyOwner^=1; setTicker(APP.usb.phyOwner ? '🔌 已置 SW_HW_USB_PHY_SEL=1 + SW_USB_PHY_SEL=1：内置 PHY 切给 USB OTG (内置 JTAG 暂停!)' : '🔌 内置 USB PHY 归还给 USB_SERIAL_JTAG (免驱串口下载 + JTAG 调试恢复!)'); renderAll(); }
   };
   SECTIONS.e32_1 = {
     meta:'TRM 第 32 章 USB OTG 控制器 (0x6008_0000 / 包装控制 0x6003_9000, p.1157)',
@@ -4753,7 +5002,7 @@ function selectSection(id) {
         • 出厂默认 (<code>EFUSE_USB_PHY_SEL=0</code>) 归 <b>USB_SERIAL_JTAG</b>（用于免驱串口+JTAG 调试）；<br>
         • 一旦软件切给 <b>USB OTG</b>（跑 TinyUSB / USB Host），内置 JTAG/CDC 立刻断开！若需同时使用两者，必须通过 GPIO Matrix 外挂一颗独立 USB 1.1 FS PHY 芯片！<br>
         • 注：因 IP 授权协议，TRM p.1170 未公开 DWC2 逐个寄存器位表，开发请直接使用 ESP-IDF <code>usb_host</code> / <code>tinyusb</code> 驱动。</div>`,
-    registers:()=>[regUsbWrap()],
+    registers:()=>[regRtcUsbConf()],
     renderStage(host, tb) {
       const u = APP.usb;
       const roles = ['Device 从机 (HID/MSC/CDC/Audio)', 'Host 主机 (插U盘/键鼠/UVC)', 'OTG 双角色 (SRP/HNP)'];
@@ -4779,8 +5028,8 @@ function selectSection(id) {
         <rect x="580" y="54" width="216" height="172" rx="9" class="svg-box" stroke="#a855f7"/>
         <text x="688" y="84" text-anchor="middle" fill="#c084fc" font-weight="800" font-size="13">外部 USB 接口</text>
         <text x="688" y="124" text-anchor="middle" fill="#e2e8f0" font-size="12">${u.role===0?'连接电脑 PC / 手机':(u.role===1?'供电 5V VBUS 接 U盘/键盘':'支持 SRP 唤醒 &amp; HNP 切主从')}</text>
-        <text x="688" y="160" text-anchor="middle" fill="#4ade80" font-size="11">内置 1.5kΩ 上拉与 15kΩ 下拉</text>
-        <text x="688" y="192" text-anchor="middle" class="svg-dim">USB_WRAP: 0x6003_9000</text>
+        <text x="688" y="160" text-anchor="middle" fill="#4ade80" font-size="11">内置可编程上拉 (2.2k/1.1k) 与下拉</text>
+        <text x="688" y="192" text-anchor="middle" class="svg-dim" font-size="9.5">PHY切换: 0x6000_8120</text>
 
         <line x1="270" y1="140" x2="322" y2="140" stroke="${u.phyOwner?'#22c55e':'#475569'}" stroke-width="3" class="${u.phyOwner?'flow-particle':''}"/>
         <line x1="528" y1="140" x2="580" y2="140" stroke="#a855f7" stroke-width="3" class="flow-particle"/>
@@ -4817,8 +5066,8 @@ function selectSection(id) {
       fields:[
         { hi:16, lo:16, name:'USB_JTAG_BRIDGE_EN', acc:'R/W', desc:'🔥 黑科技：置 1 后断开片内 JTAG，通过 GPIO Matrix 把自己变成 USB-JTAG 仿真器去调试外部其他芯片！' },
         { hi:14, lo:14, name:'USB_PAD_ENABLE', acc:'R/W', desc:'使能 GPIO19/20 内部 USB PAD (复位默认1)' },
-        { hi:13, lo:13, name:'PULLUP_VALUE', acc:'R/W', desc:'上拉阻值：0=2.2kΩ, 1=1.1kΩ' },
-        { hi:9, lo:9, name:'DP_PULLUP', acc:'R/W', desc:'D+ 1.5kΩ 全速设备上拉使能 (复位默认1，插上电脑自动枚举!)' },
+        { hi:13, lo:13, name:'PULLUP_VALUE', acc:'R/W', desc:'内部上拉电阻阻值选择：0=2.2kΩ(默认), 1=1.1kΩ', opts:{0:'0: 2.2 kΩ (默认)',1:'1: 1.1 kΩ'} },
+        { hi:9, lo:9, name:'DP_PULLUP', acc:'R/W', desc:'D+ 全速设备上拉使能 (复位默认1，阻值由 PULLUP_VALUE 控 2.2kΩ/1.1kΩ，插上电脑自动枚举!)' },
         { hi:0, lo:0, name:'PHY_SEL', acc:'R/W', desc:'0=使用片内 USB PHY(默认), 1=改走外接 PHY', opts:{0:'0: 内部 PHY(GPIO19/20)',1:'1: 外部 PHY'} }
       ]
     };
@@ -4851,7 +5100,7 @@ function selectSection(id) {
       <div class="analogy-card"><h4>🔌 大白话：省掉 CH340 串口芯片和 J-Link 仿真器——一根 Type-C 线直连 GPIO19/20 全部搞定！</h4>
         <b>USB_SERIAL_JTAG (<code>0x6003_8000</code>)</b> 出厂默认接管片内全速 USB PHY（<b>GPIO19 D- / GPIO20 D+</b>，48MHz PLL），在电脑上同时枚举出 <b>1 个免驱 CDC-ACM 虚拟串口</b> + <b>1 个 USB-JTAG 调试口</b>（支持 OpenOCD 硬件断点/单步）！</div>
       <div class="pitfall-box"><h4>🚨 Windows 驱动大坑 &amp; 隐藏彩蛋</h4>
-        1. <b>Windows CDC-ACM 仅改 DTR 不下发坑</b>：表 33.4-4 特别提醒，Windows 串口驱动单独改 DTR 不会发 USB 包，必须配合切换 RTS（<code>DTR=1,RTS=0 → DTR=0,RTS=1 → DTR=1,RTS=0 → DTR=0,RTS=0</code>）才能可靠进自动下载模式！<br>
+        1. <b>Windows CDC-ACM 仅改 DTR 不下发坑</b>：表 33.4-3 (p.1180) 特别提醒，Windows 串口驱动单独改 DTR 不会发 USB 包，必须伴随翻转 RTS（<code>(DTR,RTS): (0,0) → (0,1) → (1,1) → (1,0) → (0,0)</code>）才能可靠进自动下载模式！<br>
         2. <b>不足 64B 必写 <code>WR_DONE=1</code></b>：EP1 最大包长 64B，发短字符串不写 <code>EP1_CONF_REG[0]</code> 电脑端收不到！<br>
         3. <b>隐藏彩蛋 <code>USB_JTAG_BRIDGE_EN=1</code></b>：可把 ESP32-S3 自己变成一块开源 USB-JTAG 调试器去烧录调试板子上其他芯片！</div>`,
     registers:()=>[regUsjConf0(), regUsjEp1()],
@@ -4874,7 +5123,7 @@ function selectSection(id) {
         <text x="410" y="84" text-anchor="middle" fill="#4ade80" font-weight="800" font-size="13">内置 FS PHY + 控制引擎</text>
         <text x="410" y="118" text-anchor="middle" fill="#f8fafc" font-size="12">EP0 + 2 OUT + 3 IN (64B/包)</text>
         <text x="410" y="148" text-anchor="middle" fill="#fbbf24" font-weight="700" font-size="12">当前流控动作：${act}</text>
-        <text x="410" y="182" text-anchor="middle" fill="#38bdf8" font-size="11">内部 1.5kΩ DP_PULLUP=1</text>
+        <text x="410" y="182" text-anchor="middle" fill="#38bdf8" font-size="11">内部 2.2kΩ/1.1kΩ DP_PULLUP=1</text>
         <text x="410" y="206" text-anchor="middle" class="svg-dim">与 USB-OTG 共享 PHY (默认归本模块)</text>
 
         <rect x="582" y="54" width="214" height="170" rx="9" class="svg-box" stroke="${u.bridgeExt?'#f59e0b':'#a855f7'}"/>
@@ -4887,12 +5136,18 @@ function selectSection(id) {
         <line x1="528" y1="139" x2="582" y2="139" stroke="#a855f7" stroke-width="3" class="flow-particle"/>
 
         <rect x="24" y="250" width="772" height="150" rx="9" fill="#0b1120" stroke="#334155"/>
-        <text x="44" y="280" fill="#fbbf24" font-weight="800" font-size="12.5">表 33.4-1 与 USB-OTG 共存的 5 种 PHY 选择策略：</text>
-        <text x="44" y="312" fill="#e2e8f0" font-size="11">• 仅串口/JTAG：出厂默认！ · 仅 OTG：烧 <tspan font-family="var(--font-mono)" fill="#7dd3fc">EFUSE_USB_PHY_SEL+DIS_USB_JTAG</tspan> 或软切 <tspan font-family="var(--font-mono)" fill="#7dd3fc">SW_USB_PHY_SEL</tspan>。</text>
+        <text x="44" y="280" fill="#fbbf24" font-weight="800" font-size="12.5">表 33.4-1 与 USB-OTG 共存的 6 种 PHY 选择配置：</text>
+        <text x="44" y="312" fill="#e2e8f0" font-size="11">• 仅串口/JTAG：出厂默认！ · 仅 OTG：烧 <tspan font-family="var(--font-mono)" fill="#7dd3fc">EFUSE_USB_PHY_SEL</tspan> 或软置 <tspan font-family="var(--font-mono)" fill="#7dd3fc">SW_HW_USB_PHY_SEL=1 + SW_USB_PHY_SEL=1</tspan>。</text>
         <text x="44" y="344" fill="#e2e8f0" font-size="11">• 动态二选一：烧 <tspan font-family="var(--font-mono)" fill="#7dd3fc">USB_PHY_SEL+STRAP_JTAG_SEL</tspan> 后，上电 <tspan font-family="var(--font-mono)" fill="#7dd3fc">GPIO3=1</tspan> 走串口/JTAG，<tspan font-family="var(--font-mono)" fill="#7dd3fc">GPIO3=0</tspan> 走 OTG！</text>
         <text x="44" y="374" class="svg-dim">• 省钱设计：做 ESP32-S3 最小系统板，USB Type-C 的 D-/D+ 直接串 22Ω 进 GPIO19/20，一颗桥接芯片都不用买！</text>
       </svg>`;
     }
+  };
+  STEP_HANDLERS.e33_1 = () => {
+    const seq = [[0,0],[1,0],[1,1],[0,1],[0,0]]; // [rts, dtr] -> (DTR,RTS): (0,0)->(0,1)->(1,1)->(1,0)->(0,0)
+    APP.usj.seqStep = (APP.usj.seqStep + 1) % seq.length;
+    USJ_UI.setLine(seq[APP.usj.seqStep][0], seq[APP.usj.seqStep][1]);
+    return true;
   };
 
   /* ---------- Ch34 SDHOST (0x6002_8000) ---------- */
@@ -4920,13 +5175,15 @@ function selectSection(id) {
   function regSdhEdge() {
     const ph = SD_PHASES[APP.sdh.phaseIdx].code;
     return {
-      name:'SDHOST_CLK_DIV_EDGE_REG', addr:'0x6002_8800', reset:'0x0000_0000',
-      get:()=>((ph&7)<<3) | (ph&7),
+      name:'SDHOST_CLK_DIV_EDGE_REG', addr:'0x6002_8800', reset:'0x0002_0200',
+      get:()=>((1<<17) | (1<<9) | ((ph&7)<<6) | ((ph&7)<<3) | (ph&7)) >>> 0,
       set:v=>{ const idx = SD_PHASES.findIndex(p=>p.code===(v&7)); if (idx>=0) APP.sdh.phaseIdx = idx; },
       fields:[
-        { hi:8, lo:6, name:'CCLK_IN_EDGE_SLF_SEL', acc:'R/W', desc:'内部自时钟相位选择 (0=0°, 1=90°, 4=180°, 6=270°)' },
-        { hi:5, lo:3, name:'CCLK_IN_EDGE_SAM_SEL', acc:'R/W', desc:'高速读卡采样时钟相位微调 (0=0°, 1=90°, 4=180°, 6=270°)' },
-        { hi:2, lo:0, name:'CCLK_IN_EDGE_DRV_SEL', acc:'R/W', desc:'发命令/写卡驱动时钟相位 (防高速建立保持违例!)' }
+        { hi:20, lo:17, name:'SDHOST_CCLKIN_EDGE_N', acc:'R/W', desc:'高频分频总周期参数 N (复位默认=1)' },
+        { hi:12, lo:9, name:'SDHOST_CCLKIN_EDGE_H', acc:'R/W', desc:'高频分频高电平参数 H (复位默认=1)' },
+        { hi:8, lo:6, name:'SDHOST_CCLKIN_EDGE_SLF_SEL', acc:'R/W', desc:'内部自时钟相位选择 (表 34.10-1: 0=0°, 1=90°, 4=180°, 6=270°)' },
+        { hi:5, lo:3, name:'SDHOST_CCLKIN_EDGE_SAM_SEL', acc:'R/W', desc:'高速读卡采样时钟相位微调 (0=0°, 1=90°, 4=180°, 6=270°)' },
+        { hi:2, lo:0, name:'SDHOST_CCLKIN_EDGE_DRV_SEL', acc:'R/W', desc:'发命令/写卡驱动时钟相位 (防高速建立保持违例!)' }
       ]
     };
   }
@@ -4997,7 +5254,7 @@ function selectSection(id) {
     const f = APP.ledc.clkSel === 1 ? 80e6 : APP.ledc.clkSel === 2 ? 17.5e6 : 40e6;
     const maxCnt = (1 << APP.ledc.resBits);
     const exact = f / (Math.max(1, APP.ledc.hz) * maxCnt);
-    const ok = exact >= 1 && exact < 1024;
+    const ok = exact >= 1 && exact <= (0x3FFFF / 256);
     const q8 = Math.min(0x3FFFF, Math.max(256, Math.round(exact * 256)));
     const a = q8 >>> 8, b = q8 & 0xFF;
     const realHz = f / ((a + b / 256) * maxCnt);
@@ -5011,14 +5268,14 @@ function selectSection(id) {
       get:()=>(((c.q8 & 0x3FFFF) << 4) | (APP.ledc.resBits & 0xF)) >>> 0,
       set:v=>{
         APP.ledc.resBits = Math.max(1, Math.min(14, v & 0xF));
-        if ((v>>>25)&1) { APP.ledc.paraUpDone = true; setTicker('✅ LEDC_TIMER0_PARA_UP=1：新频率/分辨率将在下一个计数溢出点无缝生效！'); }
+        if ((v>>>25)&1) { APP.ledc.paraUpDone = true; setTicker('✅ LEDC_TIMER0_PARA_UP=1 (WO)：新频率/分辨率将在下一个计数溢出点无缝生效！'); }
         else APP.ledc.paraUpDone = false;
       },
       fields:[
-        { hi:25, lo:25, name:'TIMER0_PARA_UP', acc:'WT', desc:'🔥 必写！修改分频/分辨率后必须写 1，硬件在下次溢出时同步生效！' },
+        { hi:25, lo:25, name:'TIMER0_PARA_UP', acc:'WO', desc:'🔥 必写！修改分频/分辨率后必须写 1，硬件在下次溢出时同步生效！' },
         { hi:23, lo:23, name:'TIMER0_RST', acc:'R/W', desc:'定时器复位 (上电默认=1，启动前必须清 0!)' },
         { hi:22, lo:22, name:'TIMER0_PAUSE', acc:'R/W', desc:'1=暂停定时器计数' },
-        { hi:21, lo:4, name:'CLK_DIV_TIMER0', acc:'R/W', desc:'18-bit 小数分频：高 10-bit 整数 A + 低 8-bit 小数 B/256' },
+        { hi:21, lo:4, name:'CLK_DIV_TIMER0', acc:'R/W', desc:'18-bit 小数分频：高 10-bit 整数 A + 低 8-bit 小数 B/256 (上限 1023.996)' },
         { hi:3, lo:0, name:'TIMER0_DUTY_RES', acc:'R/W', desc:'占空比分辨率 (1~14 bit，最大 16384 级!)' }
       ]
     };
@@ -5027,9 +5284,9 @@ function selectSection(id) {
     return {
       name:'LEDC_CH0_CONF0_REG', addr:'0x6001_9000', reset:'0x0000_0000',
       get:()=>(1<<2),
-      set:v=>{ if ((v>>>4)&1) { APP.ledc.paraUpDone = true; setTicker('✅ LEDC_PARA_UP_CH0=1：HPOINT/DUTY 在下次溢出点平滑切换，渐变参数立即生效！'); } },
+      set:v=>{ if ((v>>>4)&1) { APP.ledc.paraUpDone = true; setTicker('✅ LEDC_PARA_UP_CH0=1 (WO)：HPOINT/DUTY 在下次溢出点平滑切换，渐变参数立即生效！'); } },
       fields:[
-        { hi:4, lo:4, name:'PARA_UP_CH0', acc:'WT', desc:'🔥 改完通道占空比/HPOINT/渐变后必须写 1 才会真正加载输出！' },
+        { hi:4, lo:4, name:'PARA_UP_CH0', acc:'WO', desc:'🔥 改完通道占空比/HPOINT/渐变后必须写 1 才会真正加载输出！' },
         { hi:3, lo:3, name:'IDLE_LV_CH0', acc:'R/W', desc:'关闭输出时的空闲默认电平 (0/1)' },
         { hi:2, lo:2, name:'SIG_OUT_EN_CH0', acc:'R/W', desc:'PWM 输出总使能' },
         { hi:1, lo:0, name:'TIMER_SEL_CH0', acc:'R/W', desc:'选择绑定 4 个定时器之一 (Timer 0~3)', opts:{0:'0: Timer0',1:'1: Timer1',2:'2: Timer2',3:'3: Timer3'} }
@@ -5087,19 +5344,20 @@ function selectSection(id) {
   /* ---------- Ch36 MCPWM (MCPWM0 0x6001_E000 / MCPWM1 0x6002_C000) ---------- */
   APP.mcpwm = {
     unit: 0, mode: 2, period: 1000, cmpA: 450,
-    redTicks: 40, fedTicks: 40, faultMode: 0, faultHit: false, carrierEn: 0,
+    redTicks: 40, fedTicks: 40, fedInv: 1, redInv: 0, faultMode: 0, faultHit: false, carrierEn: 0,
     log: 'MCPWM 就绪：MCPWM0(0x6001_E000) / MCPWM1(0x6002_C000)，160MHz 基准，每组 6 路带死区/刹车互补 PWM + 3 路捕获！'
   };
   function regMcpwmDt() {
     return {
       name:`MCPWM${APP.mcpwm.unit}_DT0_CFG_REG`, addr:APP.mcpwm.unit===0?'0x6001_E058':'0x6002_C058', reset:'0x0001_8000',
-      get:()=>(1<<13) | ((APP.mcpwm.redTicks===0?1:0)<<15) | ((APP.mcpwm.fedTicks===0?1:0)<<16),
-      set:v=>{ APP.mcpwm.redTicks = ((v>>>15)&1)?0:40; APP.mcpwm.fedTicks = ((v>>>16)&1)?0:40; },
+      get:()=>(((APP.mcpwm.fedTicks===0?1:0)<<16) | ((APP.mcpwm.redTicks===0?1:0)<<15) | ((APP.mcpwm.fedInv&1)<<14) | ((APP.mcpwm.redInv&1)<<13)) >>> 0,
+      set:v=>{ APP.mcpwm.redTicks = ((v>>>15)&1)?0:40; APP.mcpwm.fedTicks = ((v>>>16)&1)?0:40; APP.mcpwm.fedInv = (v>>>14)&1; APP.mcpwm.redInv = (v>>>13)&1; },
       fields:[
         { hi:17, lo:17, name:'DT0_CLK_SEL', acc:'R/W', desc:'死区时钟：0=PWM_clk (160MHz 分频), 1=PT_clk' },
         { hi:16, lo:16, name:'DT0_B_OUTBYPASS', acc:'R/W', desc:'1=旁路死区直通输出 B (上电复位默认=1! 启用互补死区必清 0!)' },
         { hi:15, lo:15, name:'DT0_A_OUTBYPASS', acc:'R/W', desc:'1=旁路死区直通输出 A (上电默认=1!)' },
-        { hi:14, lo:13, name:'DT0_FED/RED_OUTINVERT', acc:'R/W', desc:'输出极性翻转 (配 FED_INVERT=1 即得经典高有效互补对 AH-C!)' }
+        { hi:14, lo:14, name:'DT0_FED_OUTINVERT', acc:'R/W', desc:'下降沿死区输出反相 (bit[14]=1 即得经典高有效互补死区对 AH-C!)' },
+        { hi:13, lo:13, name:'DT0_RED_OUTINVERT', acc:'R/W', desc:'上升沿死区输出反相 (bit[13]，高有效互补保持 0)' }
       ]
     };
   }
@@ -5137,7 +5395,7 @@ function selectSection(id) {
     renderStage(host, tb) {
       const m = APP.mcpwm;
       const modes = ['向上递增 (锯齿)', '向下递减', '中心对称 Up-Down (FOC首选!)'];
-      const fKhz = m.mode === 2 ? (160000 / (2 * m.period)) : (160000 / m.period);
+      const fKhz = m.mode === 2 ? (160000 / (2 * m.period)) : (160000 / (m.period + 1));
       tb.innerHTML = modes.map((n,i)=>`<button class="mini-btn ${m.mode===i?'active':''}" onclick="MCPWM_UI.setMode(${i})">${n}</button>`).join('') +
         [250,500,750].map(c=>`<button class="mini-btn ${m.cmpA===c?'active':''}" onclick="MCPWM_UI.setDuty(${c})">占空比 ${Math.round(c/10)}%</button>`).join('');
       const half = Math.round(140 * (m.cmpA / m.period));
@@ -5199,29 +5457,45 @@ function selectSection(id) {
       </svg>`;
     }
   };
+  STEP_HANDLERS.e36_1 = () => { const ds=[250,500,750]; APP.mcpwm.cmpA = ds[(ds.indexOf(APP.mcpwm.cmpA)+1)%3]; renderAll(); return true; };
+  STEP_HANDLERS.e36_2 = () => { const ts=[40,80,160,0]; APP.mcpwm.redTicks = ts[(ts.indexOf(APP.mcpwm.redTicks)+1)%4]; APP.mcpwm.fedTicks = APP.mcpwm.redTicks; renderAll(); return true; };
 
   /* ---------- Ch37 RMT (0x6001_6000) ---------- */
   APP.rmt = {
-    mode: 0, memBlks: 1, carrierEn: 0, wrapEn: 1, confUpd: true,
+    mode: 0, memBlks: 1, carrierEn: 0, carrierLv: 1, carrierEff: 1, dmaCh3: 1, wrapEn: 1, confUpd: true,
     log: 'RMT 就绪：0x6001_6000，4 TX(CH0~3, CH3 支持 DMA) + 4 RX(CH4~7, CH7 支持 DMA)，8×48×32-bit 共享 RAM，完美驱动 WS2812B 彩灯与红外！'
   };
   function regRmtCh0() {
     return {
-      name:'RMT_CH0CONF0_REG', addr:'0x6001_6020', reset:'0x0011_0200',
-      get:()=>((APP.rmt.carrierEn&1)<<21) | ((APP.rmt.memBlks&0xF)<<16) | (8<<8) | ((APP.rmt.wrapEn&1)<<4),
+      name:'RMT_CH0CONF0_REG', addr:'0x6001_6020', reset:'0x0071_0200',
+      get:()=>(((APP.rmt.carrierLv&1)<<22) | ((APP.rmt.carrierEn&1)<<21) | ((APP.rmt.carrierEff&1)<<20) | ((APP.rmt.memBlks&0xF)<<16) | (4<<8) | ((APP.rmt.wrapEn&1)<<4)) >>> 0,
       set:v=>{
-        APP.rmt.carrierEn=(v>>>21)&1; APP.rmt.memBlks=Math.max(1,Math.min(8,(v>>>16)&0xF)); APP.rmt.wrapEn=(v>>>4)&1;
+        APP.rmt.carrierLv=(v>>>22)&1; APP.rmt.carrierEn=(v>>>21)&1; APP.rmt.carrierEff=(v>>>20)&1;
+        APP.rmt.memBlks=Math.max(1,Math.min(8,(v>>>16)&0xF)); APP.rmt.wrapEn=(v>>>4)&1;
         if ((v>>>24)&1) { APP.rmt.confUpd=true; setTicker('✅ RMT_CONF_UPDATE_CH0=1 (WT)：新分频/载波/Wrap 配置已同步进 RMT 时钟域！'); }
         else APP.rmt.confUpd=false;
       },
       fields:[
-        { hi:25, lo:25, name:'DMA_ACCESS_EN_CH3', acc:'R/W', desc:'仅 CH3(TX) 与 CH7(RX) 具备硬件 GDMA 无限流通道！' },
-        { hi:24, lo:24, name:'CONF_UPDATE_CH0', acc:'WT', desc:'🔥 必写！修改任何 TX/RX 参数后必写 1 同步进 RMT 核心时钟域！' },
-        { hi:21, lo:21, name:'CARRIER_EN_CH0', acc:'R/W', desc:'红外 38kHz 载波调制使能 (驱动 WS2812B 时请保持 0!)' },
+        { hi:24, lo:24, name:'CONF_UPDATE_CH0', acc:'WT', desc:'🔥 必写！修改任何 TX 参数后必写 1 同步进 RMT 核心时钟域！' },
+        { hi:22, lo:22, name:'CARRIER_OUT_LV_CH0', acc:'R/W', desc:'载波调制的有效电平选择 (复位默认=1 在高电平时叠加载波)' },
+        { hi:21, lo:21, name:'CARRIER_EN_CH0', acc:'R/W', desc:'⚠️ 复位默认=1！红外 38kHz 载波使能，驱动 WS2812B 灯带必须显式清 0！' },
+        { hi:20, lo:20, name:'CARRIER_EFF_EN_CH0', acc:'R/W', desc:'1=仅在发送数据期间输出载波(复位=1), 0=始终输出载波' },
         { hi:19, lo:16, name:'MEM_SIZE_CH0', acc:'R/W', desc:'占用共享 RAM 块数 (1~8 块，每块 48 字=96 脉冲；扩容会借用高通道块!)' },
-        { hi:15, lo:8, name:'DIV_CNT_CH0', acc:'R/W', desc:'通道分频系数 (80MHz ÷ 8 = 10MHz → 100ns 分辨率，精准出 WS2812B!)' },
+        { hi:15, lo:8, name:'DIV_CNT_CH0', acc:'R/W', desc:'通道分频系数 (80MHz ÷ 4 = 20MHz → 50ns 整数拍，精准出 WS2812B 800ns/450ns!)' },
         { hi:4, lo:4, name:'MEM_TX_WRAP_EN', acc:'R/W', desc:'1=开启乒乓循环缓冲，阈值中断续填实现无限长灯带!' },
         { hi:0, lo:0, name:'TX_START_CH0', acc:'WT', desc:'写 1 立即发射脉冲序列 (遇 period=0 自动停止)' }
+      ]
+    };
+  }
+  function regRmtCh3() {
+    return {
+      name:'RMT_CH3CONF0_REG (专属DMA)', addr:'0x6001_602C', reset:'0x0071_0200',
+      get:()=>(((APP.rmt.dmaCh3&1)<<25) | (1<<22) | ((APP.rmt.carrierEn&1)<<21) | (1<<20) | (1<<16) | (4<<8)) >>> 0,
+      set:v=>{ APP.rmt.dmaCh3 = (v>>>25)&1; },
+      fields:[
+        { hi:25, lo:25, name:'DMA_ACCESS_EN_CH3', acc:'R/W', desc:'🔥 CH3 独占！置 1 使能硬件 GDMA (外设 ID=9) 直驱上千颗 WS2812B 零中断!' },
+        { hi:24, lo:24, name:'CONF_UPDATE_CH3', acc:'WT', desc:'写 1 同步 CH3 配置至 RMT 时钟域' },
+        { hi:21, lo:21, name:'CARRIER_EN_CH3', acc:'R/W', desc:'CH3 载波调制使能 (复位默认=1，WS2812B 须清 0!)' }
       ]
     };
   }
@@ -5237,24 +5511,24 @@ function selectSection(id) {
       <div class="analogy-card"><h4>🌈 大白话：名字叫“红外遥控”，实际是全能“纳秒级任意数字波形发生器/逻辑分析仪”！</h4>
         <b>RMT (<code>0x6001_6000</code>)</b> 拥有 <b>4 TX (CH0~3) + 4 RX (CH4~7)</b> 与 <b>8 块 × 48 × 32-bit 共享 RAM</b>（每个 32-bit 字装 <b>2 个 16-bit 脉冲条目</b>：<code>[15]电平 + [14:0]持续拍数</code>，<code>period=0</code> 结束）。不仅能收发 38kHz 红外，更是驱动 <b>WS2812B / SK6812 幻彩灯带、DShot 无人机电调、单总线 DHT11</b> 的神器！</div>
       <div class="pitfall-box"><h4>🚨 RMT 3 大核心知识点</h4>
-        1. <b>仅 <code>CH3 (TX)</code> 与 <code>CH7 (RX)</code> 支持 GDMA！</b>：驱动几千颗 WS2812B 灯珠或抓超长红外帧请优先抢占 <b>CH3/CH7</b> 开启 DMA 零中断搬运！<br>
-        2. <b>改完配置必写 <code>CONF_UPDATE = 1</code></b>：TX 写 <code>CHnCONF0[24]</code>，RX 写 <code>CHmCONF1[15]</code>，不写不生效！<br>
+        1. <b>仅 <code>CH3 (TX)</code> 与 <code>CH7 (RX)</code> 支持 GDMA！</b>（<code>DMA_ACCESS_EN</code> 仅在 <code>CH3CONF0 / CH7CONF1</code> 有效，CH0~2 对应位保留！）<br>
+        2. <b><code>CARRIER_EN</code> 上电复位默认=<code>1</code>！</b>裸机驱动 WS2812B 必须显式清零 <code>CARRIER_EN=0</code>，并写 <code>CONF_UPDATE=1</code> 同步生效！<br>
         3. <b>同步发射 <code>RMT_TX_SIM_REG (+0xC4)</code></b>：可让 CH0~CH3 零纳秒偏差同步起跑（适合并行驱动 4 条灯带）！</div>`,
-    registers:()=>[regRmtCh0()],
+    registers:()=>[regRmtCh0(), regRmtCh3()],
     renderStage(host, tb) {
       const r = APP.rmt;
-      tb.innerHTML = `<button class="mini-btn ${r.mode===0?'active':''}" onclick="RMT_UI.setMode(0)">🌈 WS2812B 灯带 (100ns 拍)</button>` +
+      tb.innerHTML = `<button class="mini-btn ${r.mode===0?'active':''}" onclick="RMT_UI.setMode(0)">🌈 WS2812B 灯带 (20MHz 50ns拍)</button>` +
         `<button class="mini-btn ${r.mode===1?'active':''}" onclick="RMT_UI.setMode(1)">📡 NEC 红外 (38kHz 载波)</button>` +
         [1,2,4].map(b=>`<button class="mini-btn ${r.memBlks===b?'active':''}" onclick="RMT_UI.setBlks(${b})">CH0 占 ${b} 块 (${b*96}脉冲)</button>`).join('') +
         `<button class="mini-btn ${r.confUpd?'tone-ok':'tone-danger'}" onclick="RMT_UI.syncUpd()">${r.confUpd?'✅ CONF_UPDATE 同步':'⚠️ 写 CONF_UPDATE=1'}</button>`;
       host.innerHTML = `<svg viewBox="0 0 820 430">
         <text x="410" y="24" text-anchor="middle" fill="#f8fafc" font-weight="800" font-size="14">RMT 32-bit 双条目脉冲格式 &amp; 8×48×32-bit 共享 RAM (0x6001_6000)</text>
         <rect x="24" y="48" width="772" height="122" rx="9" fill="#162033" stroke="#06b6d4"/>
-        <text x="44" y="76" fill="#38bdf8" font-weight="800" font-size="12.5">每个 32-bit RAM 字存储 1 对电平跳变 (${r.mode===0?'WS2812B 逻辑 "1" = 0.8µs高 + 0.45µs低':'NEC 逻辑 "1" = 560µs 38kHz载波 + 1690µs静默'}):</text>
+        <text x="44" y="76" fill="#38bdf8" font-weight="800" font-size="12.5">每个 32-bit RAM 字存储 1 对电平跳变 (${r.mode===0?'WS2812B 逻辑 "1" @20MHz(50ns): 16拍高(800ns) + 9拍低(450ns)':'NEC 逻辑 "1" = 560µs 38kHz载波 + 1690µs静默'}):</text>
         <rect x="44" y="94" width="60" height="54" rx="5" fill="#22c55e"/><text x="74" y="118" text-anchor="middle" fill="#0b1120" font-weight="800" font-size="11">Bit 31</text><text x="74" y="138" text-anchor="middle" fill="#0b1120" font-size="10">L1=0</text>
-        <rect x="108" y="94" width="286" height="54" rx="5" fill="#0b1120" stroke="#22c55e"/><text x="251" y="118" text-anchor="middle" fill="#4ade80" font-weight="700" font-size="12">Bits [30:16] Period 1 (15-bit)</text><text x="251" y="138" text-anchor="middle" class="svg-dim">${r.mode===0?'4.5 拍 (450ns 低)':'1690 µs 低'}</text>
+        <rect x="108" y="94" width="286" height="54" rx="5" fill="#0b1120" stroke="#22c55e"/><text x="251" y="118" text-anchor="middle" fill="#4ade80" font-weight="700" font-size="12">Bits [30:16] Period 1 (15-bit)</text><text x="251" y="138" text-anchor="middle" class="svg-dim">${r.mode===0?'9 拍整数 (450ns 低)':'1690 µs 低'}</text>
         <rect x="406" y="94" width="60" height="54" rx="5" fill="#f59e0b"/><text x="436" y="118" text-anchor="middle" fill="#0b1120" font-weight="800" font-size="11">Bit 15</text><text x="436" y="138" text-anchor="middle" fill="#0b1120" font-size="10">L0=1</text>
-        <rect x="470" y="94" width="306" height="54" rx="5" fill="#0b1120" stroke="#f59e0b"/><text x="623" y="118" text-anchor="middle" fill="#fbbf24" font-weight="700" font-size="12">Bits [14:0] Period 0 (15-bit)</text><text x="623" y="138" text-anchor="middle" class="svg-dim">${r.mode===0?'8 拍 (800ns 高)':'560 µs 高(叠38kHz载波!)'}</text>
+        <rect x="470" y="94" width="306" height="54" rx="5" fill="#0b1120" stroke="#f59e0b"/><text x="623" y="118" text-anchor="middle" fill="#fbbf24" font-weight="700" font-size="12">Bits [14:0] Period 0 (15-bit)</text><text x="623" y="138" text-anchor="middle" class="svg-dim">${r.mode===0?'16 拍整数 (800ns 高)':'560 µs 高(叠38kHz载波!)'}</text>
 
         <rect x="24" y="192" width="772" height="210" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="222" fill="#fbbf24" font-weight="800" font-size="12.5">8 块共享 RAM (每块 48×32b = 96 脉冲 · 扩 CH0 会顺延借用 CH1/CH2 内存!)：</text>
@@ -5274,7 +5548,7 @@ function selectSection(id) {
 
   /* ---------- Ch38 PCNT (0x6001_7000) ---------- */
   APP.pcnt = {
-    quadMode: 4, cnt: 0, filterThres: 16, hLim: 100, lLim: -100, clkEn: 1, rstU0: 0,
+    quadMode: 4, cnt: 0, filterThres: 16, u0Modes: 0x1916, watchEn: 0x1F, filterEn: 1, hLim: 100, lLim: -100, clkEn: 1, rstU0: 0,
     log: 'PCNT 就绪：0x6001_7000，4 个独立 16-bit 双向单元，纯硬件支持正交编码器 x1/x2/x4 解码与毛刺滤波，最高 40MHz！'
   };
   function regPcntCtrl() {
@@ -5293,14 +5567,14 @@ function selectSection(id) {
   function regPcntU0() {
     return {
       name:'PCNT_U0_CONF0_REG', addr:'0x6001_7000', reset:'0x0000_3C10',
-      get:()=>(0x2196<<16) | (0x1F<<11) | (1<<10) | (APP.pcnt.filterThres & 0x3FF),
-      set:v=>{ APP.pcnt.filterThres = v & 0x3FF; },
+      get:()=>(((APP.pcnt.u0Modes & 0xFFFF) << 16) | ((APP.pcnt.watchEn & 0x1F) << 11) | ((APP.pcnt.filterEn & 1) << 10) | (APP.pcnt.filterThres & 0x3FF)) >>> 0,
+      set:v=>{ APP.pcnt.u0Modes = (v >>> 16) & 0xFFFF; APP.pcnt.watchEn = (v >>> 11) & 0x1F; APP.pcnt.filterEn = (v >>> 10) & 1; APP.pcnt.filterThres = v & 0x3FF; },
       fields:[
-        { hi:31, lo:24, name:'CH1_MODES', acc:'R/W', desc:'CH1 (B相脉冲/A相控制) 边沿与控制动作 (x4 四倍频时同时启用!)' },
-        { hi:23, lo:16, name:'CH0_MODES', acc:'R/W', desc:'CH0 (A相脉冲/B相控制) 边沿计数(1增2减)与控制翻转(1反相)' },
+        { hi:31, lo:24, name:'CH1_MODES', acc:'R/W', desc:'CH1 (B相脉冲/A相控制) 边沿与控制动作 (标准 x4 四倍频配 0x19: POS=2减, NEG=1增, HCTRL=1反相!)' },
+        { hi:23, lo:16, name:'CH0_MODES', acc:'R/W', desc:'CH0 (A相脉冲/B相控制) 边沿与控制动作 (标准 x4 四倍频配 0x16: POS=1增, NEG=2减, HCTRL=1反相!)' },
         { hi:15, lo:11, name:'WATCHPOINT_EN', acc:'R/W', desc:'5 个监控点使能：ZERO / H_LIM / L_LIM / THRES0 / THRES1' },
         { hi:10, lo:10, name:'FILTER_EN_U0', acc:'R/W', desc:'硬件毛刺滤波器使能 (默认1，机械旋钮消抖神器!)' },
-        { hi:9, lo:0, name:'FILTER_THRES_U0', acc:'R/W', desc:'最小有效脉宽阈值 (APB 80MHz 周期数，最高 1023 ≈ 12.8µs!)' }
+        { hi:9, lo:0, name:'FILTER_THRES_U0', acc:'R/W', desc:'最小有效脉宽阈值 (APB 80MHz 周期数，最高 1023 × 12.5ns ≈ 12.79µs!)' }
       ]
     };
   }
@@ -5327,7 +5601,7 @@ function selectSection(id) {
         看一眼 <code>PCNT_CTRL_REG (+0x60)</code> 的复位值 <b><code>0x0000_0055</code></b>：<br>
         1. <b><code>PULSE_CNT_RST_U0..3</code> 复位默认全是 <code>1</code></b>（按着复位键没松手！）——启动前必须手动清 0！<br>
         2. <b><code>PCNT_CLK_EN [16]</code> 复位默认是 <code>0</code></b>——必须置 1 才能正常配置！<br>
-        3. <b>硬件消抖滤波</b>：<code>FILTER_THRES</code> (0~1023 个 12.5ns 周期，最长 <b>12.78 µs</b>) 自动滤除所有窄毛刺，旋钮丝般顺滑！</div>`,
+        3. <b>硬件消抖滤波</b>：<code>FILTER_THRES</code> (0~1023 个 12.5ns 周期，最长 <b>12.79 µs</b>) 自动滤除所有窄毛刺，旋钮丝般顺滑！</div>`,
     registers:()=>[regPcntCtrl(), regPcntU0()],
     renderStage(host, tb) {
       const p = APP.pcnt;
@@ -5372,18 +5646,32 @@ function selectSection(id) {
 
   /* ---------- Ch39.1 触摸传感器 (SENS 0x6000_8800 / RTC_CNTL) ---------- */
   APP.touch = {
-    pad: 1, denoise: 1, shield: 1, waterDrop: false, proxCnt: 0,
+    pad: 1, clkgate: 1, fsmEn: 1, denoise: 1, denoiseRes: 2, shield: 1, outRing: 0xF, waterDrop: false, proxCnt: 0,
     log: '触摸传感器就绪：14 路外部电容触摸 (GPIO1~14)，内置 TOUCH0 降噪、TOUCH14 主动防水屏蔽与 3 路隔空接近检测！'
   };
-  function regTouchCtrl() {
+  function regTouchCtrl2() {
     return {
-      name:'RTC_CNTL_TOUCH_CTRL2_REG', addr:'0x6000_8110', reset:'0x0000_0000',
-      get:()=>((APP.touch.shield&1)<<14) | ((APP.touch.denoise&1)<<13) | (1<<12),
-      set:v=>{ APP.touch.shield=(v>>>14)&1; APP.touch.denoise=(v>>>13)&1; },
+      name:'RTC_CNTL_TOUCH_CTRL2_REG', addr:'0x6000_810C', reset:'0x0008_40CC',
+      get:()=>(((APP.touch.clkgate&1)<<31) | 0x000800CC | ((APP.touch.fsmEn&1)<<14)) >>> 0,
+      set:v=>{ APP.touch.clkgate=(v>>>31)&1; APP.touch.fsmEn=(v>>>14)&1; },
       fields:[
-        { hi:14, lo:14, name:'TOUCH_SHIELD_PAD_EN', acc:'R/W', desc:'将 TOUCH14 (GPIO14) 设为同相有源驱动屏蔽极，抵消水滴寄生电容防误触！' },
-        { hi:13, lo:13, name:'TOUCH_DENOISE_EN', acc:'R/W', desc:'启用芯片内部未引出通道 TOUCH0 实时采集环境干扰并相减降噪！' },
-        { hi:12, lo:12, name:'TOUCH_CLKGATE_EN', acc:'R/W', desc:'触摸 FSM 扫描时钟使能' }
+        { hi:31, lo:31, name:'TOUCH_CLKGATE_EN', acc:'R/W', desc:'触摸控制器扫描时钟门控使能 (启用触摸须置 1!)' },
+        { hi:14, lo:14, name:'TOUCH_START_FSM_EN', acc:'R/W', desc:'触摸硬件 FSM 状态机使能 (复位默认=1)' },
+        { hi:13, lo:13, name:'TOUCH_START_EN', acc:'R/W', desc:'软件启动单次触摸扫描 (当 TOUCH_START_FORCE=1 时生效)' },
+        { hi:12, lo:12, name:'TOUCH_START_FORCE', acc:'R/W', desc:'0=由硬件睡眠定时器周期触发 FSM(默认), 1=由软件触发', opts:{0:'0: 硬件定时器触发',1:'1: 软件触发'} }
+      ]
+    };
+  }
+  function regTouchScanCtrl() {
+    return {
+      name:'RTC_CNTL_TOUCH_SCAN_CTRL_REG', addr:'0x6000_8110', reset:'0xF000_0102',
+      get:()=>(((APP.touch.outRing&0xF)<<28) | ((APP.touch.shield&1)<<9) | (1<<8) | ((APP.touch.denoise&1)<<2) | (APP.touch.denoiseRes&3)) >>> 0,
+      set:v=>{ APP.touch.outRing=(v>>>28)&0xF; APP.touch.shield=(v>>>9)&1; APP.touch.denoise=(v>>>2)&1; APP.touch.denoiseRes=v&3; },
+      fields:[
+        { hi:31, lo:28, name:'TOUCH_OUT_RING', acc:'R/W', desc:'外圈全浸水保护环通道号 (复位 0xF=禁用；设 1~13 遇漫水暂停扫描防乱按!)' },
+        { hi:9, lo:9, name:'TOUCH_SHIELD_PAD_EN', acc:'R/W', desc:'将 TOUCH14 (GPIO14) 设为同相有源驱动屏蔽极，抵消水滴寄生电容防误触！' },
+        { hi:2, lo:2, name:'TOUCH_DENOISE_EN', acc:'R/W', desc:'启用芯片内部未引出通道 TOUCH0 实时采集环境共模干扰并相减降噪！' },
+        { hi:1, lo:0, name:'TOUCH_DENOISE_RES', acc:'R/W', desc:'TOUCH0 内部降噪电容参考分辨率 (复位默认=2: 8-bit)', opts:{0:'0: 12-bit',1:'1: 10-bit',2:'2: 8-bit(默认)',3:'3: 4-bit'} }
       ]
     };
   }
@@ -5402,7 +5690,7 @@ function selectSection(id) {
         1. <b>有源屏蔽 (<code>TOUCH14</code>)</b>：围绕按键铺一圈连到 GPIO14 的网格，硬件输出与采样完全同相的驱动信号，落在上面的水珠两端无压差，直接消除误触！<br>
         2. <b>全浸水保护环 (<code>OUT_RING</code>)</b>：大面积水流漫过外圈保护环时立刻暂停按键扫描，彻底杜绝进水乱按！<br>
         3. <b>内部 <code>TOUCH0</code> 降噪</b>：自动扣除电源纹波和电磁噪声！</div>`,
-    registers:()=>[regTouchCtrl()],
+    registers:()=>[regTouchScanCtrl(), regTouchCtrl2()],
     renderStage(host, tb) {
       const t = APP.touch;
       const falseTrig = t.waterDrop && !t.shield;
@@ -5430,7 +5718,7 @@ function selectSection(id) {
         <rect x="574" y="54" width="222" height="174" rx="9" class="svg-box" stroke="#f59e0b"/>
         <text x="685" y="84" text-anchor="middle" fill="#fbbf24" font-weight="800" font-size="13">隔空接近 &amp; 深睡唤醒</text>
         <text x="685" y="120" text-anchor="middle" fill="#f8fafc" font-size="12">最多 3 路 Approach 累加</text>
-        <text x="685" y="152" text-anchor="middle" fill="${t.proxCnt>=4?'#4ade80':'#38bdf8'}" font-weight="700" font-size="11.5">累加采样: ${t.proxCnt}/5 ${t.proxCnt>=4?'(已感应!)':''}</text>
+        <text x="685" y="152" text-anchor="middle" fill="${3<t.proxCnt?'#4ade80':'#38bdf8'}" font-weight="700" font-size="11.5">累加采样: ${t.proxCnt}/5 ${3<t.proxCnt?'(已感应!)':''}</text>
         <text x="685" y="190" text-anchor="middle" class="svg-dim">支持 Deep-sleep 摸屏唤醒!</text>
 
         <line x1="268" y1="141" x2="304" y2="141" stroke="#06b6d4" stroke-width="3" class="flow-particle"/>
@@ -5443,11 +5731,12 @@ function selectSection(id) {
       </svg>`;
     }
   };
+  STEP_HANDLERS.e39_1 = () => { TOUCH_UI.stepProx(); return true; };
 
   /* ---------- Ch39.2 SAR ADC1/2 & Wi-Fi 仲裁器 (0x6004_0000 / 0x6000_8800) ---------- */
   APP.adc = {
-    unit: 1, atten: 3, vinMv: 1650, wifiTx: false, arbFix: 1, wifiPrio: 2, rtcPrio: 1,
-    log: 'SAR ADC 就绪：双 12-bit ADC (ADC1 GPIO1~10 / ADC2 GPIO11~20)，注意 DIG ADC2 勘误不可用，且 ADC2 与 Wi-Fi 存在仲裁抢占！'
+    unit: 1, atten: 3, vinMv: 1650, wifiTx: false, arbFix: 0, wifiPrio: 2, rtcPrio: 1,
+    log: 'SAR ADC 就绪：双 12-bit ADC (ADC1 GPIO1~10 / ADC2 GPIO11~20)，注意 DIG ADC2 勘误不可用，且 ADC2 与 Wi-Fi 共享仲裁器！'
   };
   const ADC_ATTENS = [
     { db:'0 dB', k:1.0, maxMv:1100 },
@@ -5457,14 +5746,14 @@ function selectSection(id) {
   ];
   function regAdcArb() {
     return {
-      name:'APB_SARADC_APB_ADC_ARB_CTRL_REG', addr:'0x6004_0038', reset:'0x0000_1900',
+      name:'APB_SARADC_APB_ADC_ARB_CTRL_REG', addr:'0x6004_0038', reset:'0x0000_0900',
       get:()=>((APP.adc.arbFix&1)<<12) | ((APP.adc.wifiPrio&3)<<10) | ((APP.adc.rtcPrio&3)<<8),
       set:v=>{ APP.adc.arbFix=(v>>>12)&1; APP.adc.wifiPrio=(v>>>10)&3; APP.adc.rtcPrio=(v>>>8)&3; },
       fields:[
-        { hi:12, lo:12, name:'ADC_ARB_FIX_PRIORITY', acc:'R/W', desc:'1=固定优先级仲裁(默认), 0=轮询公平仲裁' },
-        { hi:11, lo:10, name:'ADC_ARB_WIFI_PRIORITY', acc:'R/W', desc:'Wi-Fi PWDET 功率检测优先级 (复位默认=2，高于 RTC=1!)' },
-        { hi:9, lo:8, name:'ADC_ARB_RTC_PRIORITY', acc:'R/W', desc:'RTC ADC2 软件采样优先级 (复位默认=1，会被 Wi-Fi 随时打断!)' },
-        { hi:5, lo:3, name:'GRANT/WIFI/RTC_FORCE', acc:'R/W', desc:'APB≤8MHz 时必须使用强制授权位绕过自动仲裁' }
+        { hi:12, lo:12, name:'ADC_ARB_FIX_PRIORITY', acc:'R/W', desc:'0=轮询公平仲裁(复位默认=0!), 1=按固定优先级数值裁决', opts:{0:'0: 轮询仲裁(复位默认)',1:'1: 固定优先级仲裁'} },
+        { hi:11, lo:10, name:'ADC_ARB_WIFI_PRIORITY', acc:'R/W', desc:'Wi-Fi PWDET 功率检测固定优先级 (复位默认=2，高于 RTC=1!)' },
+        { hi:9, lo:8, name:'ADC_ARB_RTC_PRIORITY', acc:'R/W', desc:'RTC ADC2 软件采样固定优先级 (复位默认=1)' },
+        { hi:4, lo:2, name:'GRANT/WIFI/RTC_FORCE', acc:'R/W', desc:'强制授权控制位 ([4]WIFI_FORCE, [3]RTC_FORCE, [2]APB_FORCE)' }
       ]
     };
   }
@@ -5481,7 +5770,7 @@ function selectSection(id) {
       <div class="analogy-card"><h4>📊 大白话：两颗 12-bit 电压表，但画板时 99% 请先把模拟传感器全接到 <code>ADC1 (GPIO1~10)</code>！</h4>
         <b>SAR ADC1 (GPIO1~10)</b> 与 <b>SAR ADC2 (GPIO11~20)</b> 均为 <b>12-bit (0~4095)</b>，内部基准 <code>Vref ≈ 1100 mV</code>，支持 4 档衰减：<code>0 dB / 2.5 dB / 6 dB / 12 dB</code>（注：TRM v1.8 将最高档标定为 <b>12 dB</b>，<code>k≈25%</code>）。<code>DIG ADC1</code> 支持 GDMA 连续高速扫描 + 16 项模式表 + 2 个硬件 IIR 滤波器 + 2 个阈值报警器！</div>
       <div class="pitfall-box"><h4>🚨 ESP32-S3 ADC 必避两大血泪坑！</h4>
-        1. <b>Wi-Fi 抢占 ADC2 仲裁器</b>：<code>APB_ADC_ARB_CTRL_REG (0x6004_0038)</code> 默认 <b><code>WIFI_PRIORITY(2) &gt; RTC_PRIORITY(1)</code></b>！一旦 Wi-Fi 射频校功率 (PWDET) 介入，你的 <code>RTC ADC2</code> 转换会直接被<b>打断作废</b>（结果 <code>[15:14]=10</code> 表示 aborted）！<br>
+        1. <b>Wi-Fi 与 ADC2 共享仲裁器冲突</b>：<code>APB_ADC_ARB_CTRL_REG (0x6004_0038)</code> 复位 <code>0x0900</code>（默认轮询仲裁；若开 <code>FIX_PRIORITY=1</code> 则 <code>WIFI(2) &gt; RTC(1)</code>），一旦 Wi-Fi 射频校功率 (PWDET) 占用 ADC2，软件 <code>RTC ADC2</code> 转换就会冲突或被打断（<code>[15:14]=10</code> Aborted）！<br>
         2. <b>TRM p.1377 官方勘误：<code>DIG ADC2</code> 硬件缺陷不可用！</b>：需要 DMA 连续采样（如麦克风/高速波形采集）只能用 <b><code>DIG ADC1 (GPIO1~10)</code></b>！</div>`,
     registers:()=>[regAdcArb()],
     renderStage(host, tb) {
@@ -5528,7 +5817,7 @@ function selectSection(id) {
 
   /* ---------- Ch39.3 片内温度传感器 (SENS_SAR_TSENS_CTRL_REG 0x6000_8850) ---------- */
   APP.tsens = {
-    rangeIdx: 2, rawVal: 120, powerUp: 1,
+    rangeIdx: 2, rawVal: 120, powerUp: 1, puForce: 1, clkDiv: 6, intEn: 1,
     log: '温度传感器就绪：0x6000_8850，5 档精确量程 (-40~125°C)，公式 T = 0.4386×VALUE - 27.88×offset - 20.52！'
   };
   const TSENS_RANGES = [
@@ -5540,14 +5829,19 @@ function selectSection(id) {
   ];
   function regTsens() {
     return {
-      name:'SENS_SAR_TSENS_CTRL_REG', addr:'0x6000_8850', reset:'0x0000_C000',
-      get:()=>((APP.tsens.powerUp&1)<<21) | (6<<13) | (1<<8) | (APP.tsens.rawVal & 0xFF),
-      set:v=>{ APP.tsens.powerUp=(v>>>21)&1; if ((v>>>23)&1) setTicker('🌡️ 已触发 TSENS_DUMP_OUT=1：等待 TSENS_READY==1 即可读出最新 8-bit 温度码！'); },
+      name:'SENS_SAR_TSENS_CTRL_REG', addr:'0x6000_8850', reset:'0x0001_9000',
+      get:()=>(((APP.tsens.puForce&1)<<23) | ((APP.tsens.powerUp&1)<<22) | ((APP.tsens.clkDiv&0xFF)<<14) | ((APP.tsens.intEn&1)<<12) | (1<<8) | (APP.tsens.rawVal & 0xFF)) >>> 0,
+      set:v=>{
+        APP.tsens.puForce=(v>>>23)&1; APP.tsens.powerUp=(v>>>22)&1; APP.tsens.clkDiv=(v>>>14)&0xFF; APP.tsens.intEn=(v>>>12)&1;
+        if ((v>>>24)&1) setTicker('🌡️ 已触发 TSENS_DUMP_OUT[24]=1 (需 POWER_UP_FORCE[23]=1)：等 TSENS_READY[8]==1 即可读出 8-bit 温度码！');
+      },
       fields:[
-        { hi:23, lo:23, name:'TSENS_DUMP_OUT', acc:'R/W', desc:'写 1 触发一次片内温度采样，完成后 TSENS_READY 置 1' },
-        { hi:21, lo:21, name:'TSENS_POWER_UP', acc:'R/W', desc:'温度传感器上电使能 (省电平时可关，测前先置 1)' },
-        { hi:20, lo:13, name:'TSENS_CLK_DIV', acc:'R/W', desc:'ADC 采样时钟分频 (默认 6)' },
-        { hi:8, lo:8, name:'TSENS_READY', acc:'RO', desc:'1=转换完成，TSENS_OUT 数据有效' },
+        { hi:24, lo:24, name:'TSENS_DUMP_OUT', acc:'R/W', desc:'写 1 触发一次温度数据采样输出 (⚠️ 必须先置 TSENS_POWER_UP_FORCE[23]=1!)' },
+        { hi:23, lo:23, name:'TSENS_POWER_UP_FORCE', acc:'R/W', desc:'1=由寄存器直接控制上电(软件触发 DUMP_OUT 必置 1!), 0=由 ULP FSM 自动控制' },
+        { hi:22, lo:22, name:'TSENS_POWER_UP', acc:'R/W', desc:'温度传感器模拟模块上电使能' },
+        { hi:21, lo:14, name:'TSENS_CLK_DIV', acc:'R/W', desc:'温度传感器时钟分频系数 (复位默认=6)' },
+        { hi:12, lo:12, name:'TSENS_INT_EN', acc:'R/W', desc:'使能温度传感器中断/唤醒触发 (复位默认=1)' },
+        { hi:8, lo:8, name:'TSENS_READY', acc:'RO', desc:'1=温度转换完成，TSENS_OUT[7:0] 数据有效' },
         { hi:7, lo:0, name:'TSENS_OUT', acc:'RO', desc:'8-bit 温度传感器原始输出 VALUE (0~255)' }
       ]
     };
@@ -5581,7 +5875,7 @@ function selectSection(id) {
         <text x="214" y="196" text-anchor="middle" fill="#fbbf24" font-family="var(--font-mono)" font-size="12">0.4386×${s.rawVal} - 27.88×(${r.offset}) - 20.52</text>
 
         <rect x="424" y="54" width="372" height="176" rx="10" fill="#0b1120" stroke="#06b6d4"/>
-        <text x="610" y="84" text-anchor="middle" fill="#38bdf8" font-weight="800" font-size="13">表 39.4-1 官方 5 档量程误差表</text>
+        <text x="610" y="84" text-anchor="middle" fill="#38bdf8" font-weight="800" font-size="13">表 39.4-1 官方 5 档量程 &amp; Datasheet 典型精度</text>
         ${TSENS_RANGES.map((x,i)=>{
           const y = 108 + i * 24; const act = s.rangeIdx === i;
           return `<text x="444" y="${y}" fill="${act?'#4ade80':'#cbd5e1'}" font-family="var(--font-mono)" font-weight="${act?'800':'400'}" font-size="11.5">${act?'▶ ':'  '}offset=${String(x.offset).padStart(2,' ')} | ${x.lbl.padEnd(18,' ')} | 误差 ${x.err}</text>`;
@@ -5599,7 +5893,7 @@ function selectSection(id) {
 
 <script>
 /* ============================================================================
- * ESP32-S3 5-Tab 工程工具箱 · 深搜索引 · 播放/快捷键 · 手机端适配 · PWA v1.0 自动更新
+ * ESP32-S3 6-Tab 工程工具箱 · 深搜索引 · 全模块快照复位 · 手机端适配 · PWA v2.0 自动更新
  * ============================================================================ */
 (function initEsp32ProSuiteAndBoot() {
   'use strict';
@@ -5693,6 +5987,15 @@ function selectSection(id) {
   }
   buildSearchIndex();
 
+  /* 1.5 捕获全 64 模块初始硬件复位状态快照 (保证 [↺ 复位] 100% 还原所有被改动的寄存器/滑块) */
+  const RUNTIME_KEYS = new Set(['sectionId','modeIdx','activeRegIdx','playing','speed','phase','step','stepAccum','lastTick']);
+  const INIT_APP_SNAPSHOT = {};
+  for (const k of Object.keys(APP)) {
+    if (!RUNTIME_KEYS.has(k) && APP[k] && typeof APP[k] === 'object') {
+      INIT_APP_SNAPSHOT[k] = JSON.parse(JSON.stringify(APP[k]));
+    }
+  }
+
   /* 2. 侧边栏搜索、过滤、手机抽屉、Bottom Tab 与 快捷操作按钮绑定 */
   const srch = document.getElementById('treeSearch');
   const srchClr = document.getElementById('searchClear');
@@ -5766,13 +6069,24 @@ function selectSection(id) {
   document.getElementById('btnStep')?.addEventListener('click', () => {
     APP.playing = false; updatePlayBtn(); APP.step++;
     if (STEP_HANDLERS[APP.sectionId] && STEP_HANDLERS[APP.sectionId]()) return;
+    const sec = SECTIONS[APP.sectionId];
+    const regs = sec && sec.registers ? (sec.registers() || []) : [];
+    if (regs.length > 1) {
+      APP.activeRegIdx = (APP.activeRegIdx + 1) % regs.length;
+      setTicker(`⏭ 单步巡检 T=${APP.step}：已切换聚焦寄存器 → ${regs[APP.activeRegIdx].name}`);
+    } else {
+      setTicker(`⏭ 单步推进 T=${APP.step}：可直接点击右侧 32-bit 位格测试硬件联动`);
+    }
     renderAll();
   });
   document.getElementById('btnReset')?.addEventListener('click', () => {
     APP.step = 0; APP.phase = 0;
+    for (const k of Object.keys(INIT_APP_SNAPSHOT)) {
+      APP[k] = JSON.parse(JSON.stringify(INIT_APP_SNAPSHOT[k]));
+    }
     if (RESET_HANDLERS[APP.sectionId]) RESET_HANDLERS[APP.sectionId]();
     renderAll();
-    setTicker('↺ 已复位当前实验台到初始状态');
+    setTicker('↺ 已将当前模块及全部 32-bit 寄存器还原至 TRM v1.8 上电默认状态');
   });
   document.querySelectorAll('.speed-btn').forEach(b => {
     b.addEventListener('click', () => {
@@ -5816,7 +6130,7 @@ function selectSection(id) {
   }
   requestAnimationFrame(animLoop);
 
-  /* 4. ESP32-S3 5-Tab 工程工具箱模态弹窗 */
+  /* 4. ESP32-S3 6-Tab 工程工具箱模态弹窗 (v2.0) */
   const tbxOverlay = document.createElement('div');
   tbxOverlay.className = 'tbx-overlay';
   tbxOverlay.id = 'tbxOverlay';
@@ -5828,10 +6142,11 @@ function selectSection(id) {
       </div>
       <div class="tbx-tabs" id="tbxTabs">
         <button class="tbx-tab active" data-ti="0" type="button">⏱️ 时钟与续航</button>
-        <button class="tbx-tab" data-ti="1" type="button">🔌 Strapping &amp; 管脚禁区</button>
+        <button class="tbx-tab" data-ti="1" type="button">🔌 Strapping &amp; 逐脚体检</button>
         <button class="tbx-tab" data-ti="2" type="button">⚡ LEDC / UART / TWAI</button>
-        <button class="tbx-tab" data-ti="3" type="button">🧠 TRM v1.8 避坑速查</button>
-        <button class="tbx-tab" data-ti="4" type="button">📱 版本与更新</button>
+        <button class="tbx-tab" data-ti="3" type="button">📊 ADC / 温度 / GDMA</button>
+        <button class="tbx-tab" data-ti="4" type="button">🧠 TRM v1.8 避坑速查</button>
+        <button class="tbx-tab" data-ti="5" type="button">📱 版本与更新</button>
       </div>
       <div class="tbx-body" id="tbxBody"></div>
     </div>`;
@@ -5840,11 +6155,34 @@ function selectSection(id) {
   let tbxTabIdx = 0;
   const tbxState = {
     clkPreset: '240', battMah: 1200, sleepUa: 8, wakeSec: 60, activeMs: 800,
-    boardType: 'octal', g0: 1, g46: 0, g45: 0, g3: 0,
+    boardType: 'octal', g0: 1, g46: 0, g45: 0, g3: 0, checkPin: 35,
     ledcClk: 80, ledcHz: 5000, ledcBits: 12,
     uartClk: 80, uartBaud: 115200,
-    twaiKbps: 500
+    twaiKbps: 500,
+    adcAtten: 3, adcMv: 1650,
+    tsensOff: 0, tsensRaw: 120,
+    dmaTarget: 'psram32', dmaAddr: '0x3C020000', dmaSize: 1024
   };
+
+  function diagnosePin(n, octal) {
+    if (n >= 22 && n <= 25) return { lv:'err', tag:'🚫 物理不存在', pwr:'—', mux:'无此管脚', msg:'ESP32-S3 全片仅 45 个 GPIO (0~21, 26~48)，GPIO22~25 根本不存在！' };
+    if (n >= 26 && n <= 32) return { lv:'err', tag:'🚫 主 Flash/PSRAM 禁区', pwr:'VDD_SPI', mux:'SPI0/1 专用', msg:'模组内部已直连主 SPI Flash / Quad PSRAM，外部严禁占用！' };
+    if (n >= 33 && n <= 37) return octal
+      ? { lv:'err', tag:'🚫 Octal 8线禁区', pwr:'VDD_SPI/VDD3P3_CPU', mux:'SPIIO4~7 / DQS', msg:'当前选 Octal (如 N16R8) 模组：GPIO33~37 已被片内 8 线 PSRAM/Flash 独占，外接必死机！' }
+      : { lv:'ok', tag:'✅ Quad 模组可用', pwr:'VDD3P3_CPU(可切VDD_SPI)', mux:'FSPI / 通用 IO', msg:'Quad 模组未占用此脚，可安全用作普通数字 GPIO（无 RTC/ADC 功能）。' };
+    if (n === 45) return { lv:'err', tag:'🚨 VDD_SPI 变砖红线', pwr:'VDD3P3_CPU', mux:'Strapping (默认下拉0)', msg:'上电决定 VDD_SPI 电压 (0=3.3V, 1=1.8V)！除非已烧 EFUSE_VDD_SPI_FORCE，否则严禁外接上拉！' };
+    if (n === 0) return { lv:'warn', tag:'⚠️ 启动模式 Strapping', pwr:'VDD3P3_RTC', mux:'RTC_GPIO0 (默认上拉1)', msg:'上电 1=正常 SPI 启动，0=进入下载模式；避免外接强下拉，启动后可作按键输入。' };
+    if (n === 46) return { lv:'warn', tag:'⚠️ 下载/日志 Strapping', pwr:'VDD3P3_CPU', mux:'Strapping (默认下拉0)', msg:'上电须保持低电平防误入 SPI 下载模式；仅当 EFUSE_UART_PRINT_CONTROL=1/2 时兼控 UART0 ROM 日志。' };
+    if (n === 3) return { lv:'warn', tag:'⚠️ JTAG 选择 Strapping', pwr:'VDD3P3_RTC', mux:'ADC1_CH2 / TOUCH3 (浮空!)', msg:'无内部默认上下拉！仅烧写 EFUSE_STRAP_JTAG_SEL=1 时采样 JTAG 源，默认未烧写可安心当 ADC1/Touch/GPIO 用！' };
+    if (n === 19 || n === 20) return { lv:'warn', tag:'🔌 原生 USB D-/D+', pwr:'VDD3P3_RTC', mux:n===19?'USB_D- / ADC2_CH8':'USB_D+ / ADC2_CH9', msg:'默认连接内置 USB_SERIAL_JTAG / USB OTG 全速 PHY (40mA驱动)，若用 USB 下载/调试请勿挪作普通 IO！' };
+    if (n === 17 || n === 18) return { lv:'ok', tag:'⚠️ 驱动强度特例', pwr:'VDD3P3_RTC', mux:`ADC2_CH${n-11} / UART1`, msg:'可用通用 IO，但注意表 6.12-1 特例：DRV=1 为 ~20mA、DRV=2 为 ~10mA（与其它脚相反），且 ADC2 与 Wi-Fi 共享仲裁！' };
+    if (n >= 1 && n <= 10) return { lv:'ok', tag:'✅ 黄金首选全能 IO', pwr:'VDD3P3_RTC', mux:`ADC1_CH${n-1} / TOUCH${n}`, msg:'最干净的黄金管脚！支持通用 IO + Deep-sleep 唤醒 + 电容触摸 + 独立 DIG/RTC ADC1（永不与 Wi-Fi 冲突）！' };
+    if (n >= 11 && n <= 16) return { lv:'ok', tag:'✅ 高速 SPI2 / 32K晶振', pwr:'VDD3P3_RTC', mux:n<=14?`IO_MUX 80MHz FSPI / TOUCH${n} / ADC2`:`32.768kHz 晶振 / ADC2_CH${n-11}`, msg:n<=14?'GPIO10~14 支持 80MHz GP-SPI2 IO_MUX 直通；注：作模拟输入时属于 ADC2（Wi-Fi 开启优先选 GPIO1~10）。':'若未焊外部 32.768kHz 晶振，可自由用作通用 RTC GPIO！' };
+    if (n === 21) return { lv:'ok', tag:'✅ 纯净 RTC 通用 IO', pwr:'VDD3P3_RTC', mux:'RTC_GPIO21', msg:'支持 Deep-sleep 唤醒与 ULP 控制，无 ADC/Touch/Strapping 包袱，极适合低功耗外设控制！' };
+    if (n >= 39 && n <= 42) return { lv:'ok', tag:'ℹ️ Pad JTAG 复用 IO', pwr:'VDD3P3_CPU', mux:'MTCK/MTDO/MTDI/MTMS', msg:'ESP32-S3 默认走 USB(GPIO19/20) 调试 JTAG，若不用外部 JTAG 仿真器可放心作普通数字 GPIO！' };
+    if (n === 43 || n === 44) return { lv:'warn', tag:'ℹ️ 默认 UART0 日志口', pwr:'VDD3P3_CPU', mux:n===43?'U0TXD (复位默认输出高)':'U0RXD (复位输入上拉)', msg:'上电 ROM 默认在此打印启动信息；若作普通 IO 请注意上电瞬间脉冲或静音 ROM 日志。' };
+    return { lv:'ok', tag:'✅ 干净数字通用 IO', pwr:'VDD3P3_CPU(47/48可切VDD_SPI)', mux:'通用数字 GPIO', msg:'无启动限制，常用于普通数字控制、LCD/I2S/UART Matrix 映射或板载 RGB LED！' };
+  }
 
   function openToolbox(ti = 0) {
     tbxTabIdx = ti;
@@ -5858,7 +6196,7 @@ function selectSection(id) {
     tbxOverlay.classList.remove('open');
   }
   document.getElementById('btnToolbox')?.addEventListener('click', () => openToolbox(0));
-  document.getElementById('btnVerInfo')?.addEventListener('click', () => openToolbox(4));
+  document.getElementById('btnVerInfo')?.addEventListener('click', () => openToolbox(5));
   tbxOverlay.addEventListener('click', e => { if (e.target === tbxOverlay) closeToolbox(); });
   tbxOverlay.querySelector('#tbxCloseBtn').addEventListener('click', closeToolbox);
   tbxOverlay.querySelectorAll('.tbx-tab').forEach(b => {
@@ -5904,15 +6242,15 @@ function selectSection(id) {
 
     if (tbxTabIdx === 0) {
       const cfgMap = {
-        '240': { cpu:240, apb:80, cpwm:160, pll:'480MHz', sysclk:'0x00000400UL', cpuper:'0x00000006UL', wifi:'✅ 支持 Wi-Fi/BLE' },
-        '160': { cpu:160, apb:80, cpwm:160, pll:'320MHz', sysclk:'0x00000400UL', cpuper:'0x00000001UL', wifi:'✅ 支持 Wi-Fi/BLE' },
-        '80':  { cpu:80,  apb:80, cpwm:160, pll:'320MHz', sysclk:'0x00000400UL', cpuper:'0x00000000UL', wifi:'✅ 支持 Wi-Fi/BLE' },
-        '40':  { cpu:40,  apb:40, cpwm:40,  pll:'关闭(XTAL)', sysclk:'0x00000000UL', cpuper:'0x00000000UL', wifi:'❌ 无无线(省电模式)' }
+        '240': { cpu:240, apb:80, cpwm:160, pll:'480MHz', sysclk:'0x00000400UL', cpuper:'0x0000000EUL', wifi:'✅ 支持 Wi-Fi/BLE' },
+        '160': { cpu:160, apb:80, cpwm:160, pll:'320MHz', sysclk:'0x00000400UL', cpuper:'0x00000009UL', wifi:'✅ 支持 Wi-Fi/BLE' },
+        '80':  { cpu:80,  apb:80, cpwm:160, pll:'320MHz', sysclk:'0x00000400UL', cpuper:'0x00000008UL', wifi:'✅ 支持 Wi-Fi/BLE' },
+        '40':  { cpu:40,  apb:40, cpwm:40,  pll:'关闭(XTAL)', sysclk:'0x00000000UL', cpuper:'0x00000008UL', wifi:'❌ 无无线(省电模式)' }
       };
       const cfg = cfgMap[s.clkPreset] || cfgMap['240'];
       const avgMa = ((120 * (s.activeMs / 1000)) + ((s.sleepUa / 1000) * Math.max(0, s.wakeSec - s.activeMs / 1000))) / Math.max(1, s.wakeSec);
       const days = (s.battMah / Math.max(0.001, avgMa)) / 24;
-      const code = `/* ESP32-S3 CPU=${cfg.cpu}MHz, APB=${cfg.apb}MHz, CRYPTO_PWM=${cfg.cpwm}MHz */\n*(volatile uint32_t *)0x600C0010UL = ${cfg.cpuper}; /* SYSTEM_CPU_PER_CONF_REG */\n*(volatile uint32_t *)0x600C0060UL = ${cfg.sysclk}; /* SYSTEM_SYSCLK_CONF_REG */`;
+      const code = `/* ESP32-S3 CPU=${cfg.cpu}MHz, APB=${cfg.apb}MHz (保留 bit[3] CPU_WAIT_MODE_FORCE_ON=1) */\n*(volatile uint32_t *)0x600C0010UL = ${cfg.cpuper}; /* SYSTEM_CPU_PER_CONF_REG */\n*(volatile uint32_t *)0x600C0060UL = ${cfg.sysclk}; /* SYSTEM_SYSCLK_CONF_REG */`;
       body.innerHTML = `
         <div class="tbx-presets">
           ${[['240','🚀 240MHz (480M PLL)'],['160','⚡ 160MHz (320M PLL)'],['80','🔋 80MHz (PLL)'],['40','🧊 40MHz (XTAL直通)']].map(x=>`<button class="tbx-chip" onclick="TBX_UI.set('clkPreset','${x[0]}')">${x[1]}</button>`).join('')}
@@ -5933,9 +6271,10 @@ function selectSection(id) {
           <div>⇒ 平均整机电流 = <b style="color:#fbbf24">${avgMa.toFixed(3)} mA</b> · 理论续航 ≈ <b style="color:#4ade80">${days.toFixed(1)} 天</b> (${(days/30).toFixed(1)} 个月)</div>
         </div>`;
     } else if (tbxTabIdx === 1) {
-      const bootTxt = s.g0 ? '✅ SPI Boot (正常启动 Flash)' : (s.g46 ? '⚠️ SPI Download Boot (慎用)' : '📥 Joint Download Boot (USB/UART0 下载)');
-      const vddTxt = s.g45 ? '1.8V (内部 Flash LDO — 3.3V 模组会变砖!)' : '3.3V (VDD3P3_RTC 直通)';
+      const bootTxt = s.g0 ? '✅ SPI Boot (正常启动外部 Flash)' : (s.g46 ? '⚠️ SPI Download Boot (表8.2-1: 须同时预留浮空脚 GPIO1=1, GPIO2=0!)' : '📥 Joint Download Boot (USB-Serial-JTAG / USB-OTG / UART0 联合下载)');
+      const vddTxt = s.g45 ? '1.8V (内部 Flash LDO — 3.3V Flash 模组外接上拉会直接变砖!)' : '3.3V (VDD3P3_RTC 直通)';
       const banOctal = s.boardType === 'octal';
+      const diag = diagnosePin(s.checkPin, banOctal);
       body.innerHTML = `
         <div class="tbx-presets">
           <button class="tbx-chip" onclick="TBX_UI.set('boardType','quad')">Quad Flash / Quad PSRAM 模组</button>
@@ -5943,33 +6282,46 @@ function selectSection(id) {
         </div>
         <div class="tbx-grid">
           <div class="tbx-field"><label>GPIO0 (默认上拉1)</label><select onchange="TBX_UI.set('g0',+this.value)"><option value="1" ${s.g0?'selected':''}>1: SPI Boot</option><option value="0" ${!s.g0?'selected':''}>0: 下载模式</option></select></div>
-          <div class="tbx-field"><label>GPIO46 (默认下拉0)</label><select onchange="TBX_UI.set('g46',+this.value)"><option value="0" ${!s.g46?'selected':''}>0: 正常/联合下载</option><option value="1" ${s.g46?'selected':''}>1: SPI下载/关日志</option></select></div>
+          <div class="tbx-field"><label>GPIO46 (默认下拉0)</label><select onchange="TBX_UI.set('g46',+this.value)"><option value="0" ${!s.g46?'selected':''}>0: 正常/联合下载</option><option value="1" ${s.g46?'selected':''}>1: SPI下载(或配合eFuse关日志)</option></select></div>
           <div class="tbx-field"><label>GPIO45 (默认下拉0)</label><select onchange="TBX_UI.set('g45',+this.value)"><option value="0" ${!s.g45?'selected':''}>0: VDD_SPI = 3.3V</option><option value="1" ${s.g45?'selected':''}>1: VDD_SPI = 1.8V!</option></select></div>
         </div>
         <div class="tbx-card ${s.g45&&!banOctal?'err':'ok'}">
-          • <b>启动判定</b>：${bootTxt}<br>
+          • <b>启动判定 (表 8.2-1)</b>：${bootTxt}<br>
           • <b>VDD_SPI 电压</b>：${vddTxt}<br>
-          • <b>${banOctal?'🚨 N16R8 / Octal 模组禁区':'Quad 模组禁区'}</b>：<code>GPIO22~25</code>(不存在) · <code>GPIO26~32</code>(主Flash/PSRAM) ${banOctal?'· <b style="color:#f87171">GPIO33~37 (Octal 内部占用，严禁外接!)</b>':''} · <code>GPIO19/20</code>(原生 USB D-/D+) · <code>GPIO17/18</code>(驱动档位 1/2 互换!) · <code>ADC2 (GPIO11~20)</code>(与 Wi-Fi 冲突，优先用 ADC1 GPIO1~10！)
+          • <b>ROM 日志提示 (表 8.3-1)</b>：<code>GPIO46=1</code> 仅在烧写 <code>EFUSE_UART_PRINT_CONTROL=1</code> 时关闭 UART0 打印；软件随时可写 <code>RTC_STORE4_REG[0]=1</code> 静音！
+        </div>
+        <div class="tbx-card ${diag.lv==='err'?'err':(diag.lv==='ok'?'ok':'')}">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+            <b style="color:#38bdf8">🔍 原理图画板逐脚安全体检器 (GPIO0 ~ GPIO48)</b>
+            <select style="background:#0b1120;border:1px solid #06b6d4;color:#f8fafc;border-radius:5px;padding:3px 8px;font-family:var(--font-mono)" onchange="TBX_UI.set('checkPin',+this.value)">
+              ${Array.from({length:49},(_,i)=>`<option value="${i}" ${s.checkPin===i?'selected':''}>GPIO${i}${i>=22&&i<=25?' (不存在)':''}</option>`).join('')}
+            </select>
+          </div>
+          <div><b>GPIO${s.checkPin}</b> → <span>${diag.tag}</span> · 电源域：<code>${diag.pwr}</code> · 复用：<code>${diag.mux}</code></div>
+          <div style="margin-top:4px;color:#cbd5e1">${diag.msg}</div>
         </div>`;
     } else if (tbxTabIdx === 2) {
       const lClk = s.ledcClk * 1e6;
       const divExact = lClk / (Math.max(1, s.ledcHz) * (1 << s.ledcBits));
-      const divOk = divExact >= 1 && divExact < 1024;
+      const divOk = divExact >= 1 && divExact <= (0x3FFFF / 256);
       const divQ8 = Math.min(0x3FFFF, Math.max(256, Math.round(divExact * 256)));
       const realHz = lClk / ((divQ8 / 256) * (1 << s.ledcBits));
       const maxBits = Math.min(14, Math.floor(Math.log2(lClk / Math.max(1, s.ledcHz))));
 
       const uClk = s.uartClk * 1e6;
-      const uDivQ4 = Math.max(16, Math.round((uClk * 16) / Math.max(300, s.uartBaud)));
+      const targetBaud = Math.max(50, s.uartBaud);
+      const sclkDiv = Math.min(256, Math.max(1, Math.ceil((uClk / targetBaud) / 4095)));
+      const fCore = uClk / sclkDiv;
+      const uDivQ4 = Math.min(0xFFFF, Math.max(16, Math.round((fCore * 16) / targetBaud)));
       const uInt = (uDivQ4 >>> 4) & 0xFFF, uFrac = uDivQ4 & 0xF;
-      const uReal = uClk / (uInt + uFrac / 16);
-      const uErr = ((uReal - s.uartBaud) / s.uartBaud) * 100;
+      const uReal = fCore / (uInt + uFrac / 16);
+      const uErr = ((uReal - targetBaud) / targetBaud) * 100;
       const uReg = ((uFrac << 20) | uInt) >>> 0;
 
       const twPresets = { 125:{brp:32,t1:15,t2:4}, 250:{brp:16,t1:15,t2:4}, 500:{brp:8,t1:15,t2:4}, 1000:{brp:4,t1:15,t2:4} };
       const tp = twPresets[s.twaiKbps] || twPresets[500];
-      const brpVal = (tp.brp / 2 - 1) & 0x3FFF; // tq = 2*(BAUD_PRESC+1)/f_APB, BAUD_PRESC[13:0]
-      const bt0 = ((3 << 14) | brpVal) >>> 0;   // SJW[15:14]=3 (4 TQ), BAUD_PRESC[13:0]
+      const brpVal = (tp.brp / 2 - 1) & 0x1FFF; // tq = 2*(BAUD_PRESC+1)/f_APB, BAUD_PRESC[12:0] 13-bit!
+      const bt0 = ((3 << 14) | brpVal) >>> 0;   // SJW[15:14]=3 (4 TQ), bit13=0, BAUD_PRESC[12:0]
       const bt1 = ((((tp.t2 - 1) & 7) << 4) | ((tp.t1 - 1) & 0xF)) >>> 0;
       const sp = ((1 + tp.t1) / (1 + tp.t1 + tp.t2)) * 100;
 
@@ -5981,39 +6333,97 @@ function selectSection(id) {
             <div class="tbx-field"><label>目标频率 (Hz)</label><input type="number" value="${s.ledcHz}" onchange="TBX_UI.set('ledcHz',+this.value)"></div>
             <div class="tbx-field"><label>分辨率 (1~14 bit)</label><input type="number" min="1" max="14" value="${s.ledcBits}" onchange="TBX_UI.set('ledcBits',Math.min(14,Math.max(1,+this.value)))"></div>
           </div>
-          <div>${divOk ? `⇒ <code>CLK_DIV_TIMER = ${hex(divQ8,5)}</code> (整数=${divQ8>>>8}, 小数=${divQ8&0xFF}/256) · 实得 <b>${realHz.toFixed(2)} Hz</b> · 当前频率最高支持 <b>${maxBits}-bit</b>！` : `🚨 分频越界 (需 ${divExact.toFixed(2)}, 合法 [1..1023.99])！当前频率最高支持 <b>${maxBits}-bit</b>，请调低位数或频率！`}</div>
+          <div>${divOk ? `⇒ <code>CLK_DIV_TIMER = ${hex(divQ8,5)}</code> (整数=${divQ8>>>8}, 小数=${divQ8&0xFF}/256) · 实得 <b>${realHz.toFixed(2)} Hz</b> · 最高支持 <b>${maxBits}-bit</b> (写完必触发 <code>PARA_UP</code> WO!)` : `🚨 分频越界 (需 ${divExact.toFixed(2)}, 合法 [1..1023.996])！当前频率最高支持 <b>${maxBits}-bit</b>，请调低位数或频率！`}</div>
         </div>
         <div class="tbx-card">
-          <b style="color:#38bdf8">2. UART 12+4 bit 小数波特率计算器</b>
+          <b style="color:#38bdf8">2. UART 预分频 + 12+4 bit 小数波特率计算器 (完美支持 9600 低速~5Mbps 高速)</b>
           <div class="tbx-grid" style="margin-top:6px">
-            <div class="tbx-field"><label>UART 时钟 (MHz)</label><select onchange="TBX_UI.set('uartClk',+this.value)"><option value="80" ${s.uartClk===80?'selected':''}>APB_CLK 80MHz</option><option value="40" ${s.uartClk===40?'selected':''}>XTAL_CLK 40MHz(抗降频!)</option></select></div>
+            <div class="tbx-field"><label>UART 源时钟 (MHz)</label><select onchange="TBX_UI.set('uartClk',+this.value)"><option value="80" ${s.uartClk===80?'selected':''}>APB_CLK 80MHz</option><option value="40" ${s.uartClk===40?'selected':''}>XTAL_CLK 40MHz(抗降频!)</option></select></div>
             <div class="tbx-field"><label>目标波特率 (bps)</label><input type="number" value="${s.uartBaud}" onchange="TBX_UI.set('uartBaud',+this.value)"></div>
           </div>
-          <div>⇒ <code>UART_CLKDIV_REG = ${hex(uReg,8)}</code> (INT=${uInt}, FRAG=${uFrac}/16) · 实得 <b>${uReal.toFixed(1)} bps</b> (误差 ${uErr.toFixed(3)}%) · ⚠️ 写完必置 <code>UART_REG_UPDATE=1</code>！</div>
+          <div>⇒ 预分频 <code>SCLK_DIV_NUM = ${sclkDiv - 1}</code> (÷${sclkDiv}) · <code>UART_CLKDIV_REG = ${hex(uReg,8)}</code> (INT=${uInt}, FRAG=${uFrac}/16) · 实得 <b>${uReal.toFixed(1)} bps</b> (误差 ${uErr.toFixed(3)}%)</div>
         </div>
         <div class="tbx-card">
-          <b style="color:#c084fc">3. TWAI (CAN 2.0B, 80MHz APB) 推荐位时序预设</b>
+          <b style="color:#c084fc">3. TWAI (CAN 2.0B, 80MHz APB, 13-bit BRP[12:0]) 位时序预设</b>
           <div class="tbx-presets" style="margin-top:6px">${[125,250,500,1000].map(k=>`<button class="tbx-chip" onclick="TBX_UI.set('twaiKbps',${k})">${k} kbps</button>`).join('')}</div>
-          <div><b>${s.twaiKbps} kbps</b> (20 TQ, 采样点 <b>${sp.toFixed(1)}%</b>)：<code>BUS_TIMING_0 = ${hex(bt0,4)}</code> (SJW=3, BRP[13:0]=${brpVal}) · <code>BUS_TIMING_1 = ${hex(bt1,2)}</code> (TSEG1=${tp.t1}, TSEG2=${tp.t2})</div>
+          <div><b>${s.twaiKbps} kbps</b> (20 TQ, 采样点 <b>${sp.toFixed(1)}%</b>)：<code>BUS_TIMING_0 = ${hex(bt0,4)}</code> (SJW=3, BRP[12:0]=${brpVal}) · <code>BUS_TIMING_1 = ${hex(bt1,2)}</code> (TSEG1=${tp.t1}, TSEG2=${tp.t2})</div>
         </div>`;
     } else if (tbxTabIdx === 3) {
+      const attMap = [{lbl:'0 dB (~100~950mV)',k:1.0},{lbl:'2.5 dB (~100~1250mV)',k:0.75},{lbl:'6 dB (~150~1750mV)',k:0.5},{lbl:'12 dB (~150~3100mV)',k:0.25}];
+      const at = attMap[s.adcAtten] || attMap[3];
+      const vEff = s.adcMv * at.k;
+      const adcRaw = Math.min(4095, Math.max(0, Math.round((vEff / 1100) * 4095)));
+      const adcSat = vEff > 1100;
+
+      const tC = 0.4386 * s.tsensRaw - 27.88 * s.tsensOff - 20.52;
+
+      const addrNum = parseInt(String(s.dmaAddr).replace(/_/g,''), 16) || 0;
+      const reqAlign = s.dmaTarget === 'sram1' ? 1 : s.dmaTarget === 'sram4' ? 4 : s.dmaTarget === 'psram16' ? 16 : s.dmaTarget === 'psram32' ? 32 : 64;
+      const inPsram = addrNum >= 0x3C000000 && addrNum < 0x3E000000;
+      const inSram = addrNum >= 0x3FC88000 && addrNum < 0x3FD00000;
+      const addrOk = (addrNum % reqAlign) === 0 && (s.dmaTarget.startsWith('psram') ? inPsram : inSram);
+      const sizeOk = (s.dmaSize > 0 && s.dmaSize <= 4095) && ((s.dmaSize % reqAlign) === 0);
+
+      body.innerHTML = `
+        <div class="tbx-card ${adcSat?'err':'ok'}">
+          <b style="color:#4ade80">1. 12-bit SAR ADC 电压 ↔ 原始码换算器 (Vref≈1100mV · 优先接 ADC1 GPIO1~10!)</b>
+          <div class="tbx-grid" style="margin-top:6px">
+            <div class="tbx-field"><label>衰减档位 (TRM v1.8)</label><select onchange="TBX_UI.set('adcAtten',+this.value)">${attMap.map((x,i)=>`<option value="${i}" ${s.adcAtten===i?'selected':''}>${x.lbl}</option>`).join('')}</select></div>
+            <div class="tbx-field"><label>输入电压 Vin (mV)</label><input type="number" value="${s.adcMv}" onchange="TBX_UI.set('adcMv',+this.value)"></div>
+          </div>
+          <div>⇒ 衰减后内压 = <b>${vEff.toFixed(0)} mV</b> · 12-bit 理论码值 ≈ <b style="color:#38bdf8">${adcRaw}</b> (<code>${hex(adcRaw,3)}</code>) ${adcSat?'<b style="color:#f87171">🚨 超出 1.1V 已顶格饱和！请增大衰减档位！</b>':'(量产配合 eFuse 曲线校准精度 ±10mV)'}</div>
+        </div>
+        <div class="tbx-card">
+          <b style="color:#fbbf24">2. 片内温度传感器官方公式换算器 (T = 0.4386×VALUE − 27.88×offset − 20.52)</b>
+          <div class="tbx-grid" style="margin-top:6px">
+            <div class="tbx-field"><label>量程档位 offset (表39.4-1)</label><select onchange="TBX_UI.set('tsensOff',+this.value)">
+              <option value="-2" ${s.tsensOff===-2?'selected':''}>offset = -2 (50 ~ 125 °C)</option>
+              <option value="-1" ${s.tsensOff===-1?'selected':''}>offset = -1 (20 ~ 100 °C)</option>
+              <option value="0" ${s.tsensOff===0?'selected':''}>offset = 0 (-10 ~ 80 °C 默认最准)</option>
+              <option value="1" ${s.tsensOff===1?'selected':''}>offset = +1 (-30 ~ 50 °C)</option>
+              <option value="2" ${s.tsensOff===2?'selected':''}>offset = +2 (-40 ~ 20 °C)</option>
+            </select></div>
+            <div class="tbx-field"><label>TSENS_OUT[7:0] (0~255)</label><input type="number" min="0" max="255" value="${s.tsensRaw}" onchange="TBX_UI.set('tsensRaw',Math.min(255,Math.max(0,+this.value)))"></div>
+          </div>
+          <div>⇒ 当前硅片结温 = <b style="color:#4ade80;font-size:14px">${tC.toFixed(2)} °C</b> · ⚠️ 软件触发须先置 <code>TSENS_POWER_UP_FORCE[23]=1</code> 再置 <code>DUMP_OUT[24]=1</code>！</div>
+        </div>
+        <div class="tbx-card ${(addrOk&&sizeOk)?'ok':'err'}">
+          <b style="color:#c084fc">3. GDMA RX 链表数据缓冲对齐校验器 (表 3.4-2 / 3.4-3)</b>
+          <div class="tbx-grid" style="margin-top:6px">
+            <div class="tbx-field"><label>目标存储与块大小</label><select onchange="TBX_UI.set('dmaTarget',this.value)">
+              <option value="sram1" ${s.dmaTarget==='sram1'?'selected':''}>内部 SRAM (Burst=0, 1B)</option>
+              <option value="sram4" ${s.dmaTarget==='sram4'?'selected':''}>内部 SRAM (Burst=1, 4B对齐)</option>
+              <option value="psram16" ${s.dmaTarget==='psram16'?'selected':''}>外部 PSRAM (16B 块对齐)</option>
+              <option value="psram32" ${s.dmaTarget==='psram32'?'selected':''}>外部 PSRAM (32B 块对齐)</option>
+              <option value="psram64" ${s.dmaTarget==='psram64'?'selected':''}>外部 PSRAM (64B 块对齐)</option>
+            </select></div>
+            <div class="tbx-field"><label>DW1 buf_ptr 地址</label><input type="text" value="${s.dmaAddr}" onchange="TBX_UI.set('dmaAddr',this.value)"></div>
+            <div class="tbx-field"><label>DW0 size 容量 (1~4095)</label><input type="number" value="${s.dmaSize}" onchange="TBX_UI.set('dmaSize',+this.value)"></div>
+          </div>
+          <div>${(addrOk&&sizeOk) ? `✅ 合规通过！地址与容量均满足 <b>${reqAlign} 字节</b>对齐（提醒：12B 链表描述符本身严禁放 PSRAM，且收发 PSRAM 需手动 WriteBack / Invalidate DCache！）` : `🚨 违规警告：要求位于对应地址空间且 <code>buf_ptr</code> 与 <code>size (≤4095)</code> 均按 <b>${reqAlign} 字节</b>整除对齐（当前 addr%${reqAlign}=${addrNum%reqAlign}, size%${reqAlign}=${s.dmaSize%reqAlign}）！`}</div>
+        </div>`;
+    } else if (tbxTabIdx === 4) {
       const items = [
-        ['Ch1 PIE', '128-bit SIMD 向量指令 + 8-bit Dedicated Fast GPIO (单周期翻转!)', 'e1_1'],
-        ['Ch3 GDMA', '5TX+5RX 通道支持内部 SRAM 与外部 PSRAM 无缝搬运 (注意外存块对齐!)', 'e3_2'],
-        ['Ch6 GPIO', '共45脚(缺22~25)；GPIO17/18驱动档位1/2反了；Octal 模组禁用 GPIO33~37', 'e6_2'],
-        ['Ch7 时钟', '跑 240MHz 必设 PLL_FREQ_SEL=1 (480M)；切 XTAL 会连带拉低 APB_CLK', 'e7_2'],
-        ['Ch8 Boot', 'GPIO45 决定 VDD_SPI (0=3.3V/1=1.8V 变砖红线)；GPIO3 浮空无上下拉', 'e8_1'],
-        ['Ch9 中断', 'ESP32-S3 无 CPU_INT_ENABLE_REG，用 Xtensa wsr.intenable，复位槽=16', 'e9_1'],
-        ['Ch10 BOD', 'BROWN_OUT_RST_ENA 复位默认=0；p.594 文字勘误(0=芯片复位, 1=系统复位)', 'e10_1'],
+        ['Ch1 PIE', '128-bit 访存未 16B 对齐会静默丢低 4 位不报错；快速 GPIO 单拍直达引脚', 'e1_1'],
+        ['Ch2 ULP', 'ESP32-S3 ULP-FSM 取消旧 I2C_RD/WR 指令，改用 REG_RD/WR 控 RTC_I2C', 'e2_2'],
+        ['Ch3 GDMA', '12B 描述符严禁放 PSRAM；外部 PSRAM RX 须按 16/32/64B 缓存块对齐', 'e3_2'],
+        ['Ch4 Cache', 'DCache Clean 仅清脏位不写回！DMA 发 PSRAM 前必须执行 Write-Back!', 'e4_2'],
+        ['Ch5 eFuse', 'BLOCK2~10 带 RS 纠错每块仅限烧 1 次；严禁烧写硅片勘误位 USB_EXCHG_PINS', 'e5_1'],
+        ['Ch6 GPIO', '全片45脚(缺22~25)；GPIO17/18驱动档位1/2反了；Octal 模组禁用 GPIO33~37', 'e6_2'],
+        ['Ch7 时钟', '跑 240MHz 必设 PLL_FREQ_SEL=1 (480M)；CPU_PER_CONF 注意保留 bit[3]=1', 'e7_2'],
+        ['Ch8 Boot', 'GPIO45 决定 VDD_SPI (0=3.3V/1=1.8V 变砖红线)；SPI 下载还需 GPIO1=1,2=0', 'e8_1'],
+        ['Ch9 中断', '无 CPU_INT_ENABLE_REG，用 Xtensa wsr.intenable；复位槽 16 默认断开', 'e9_1'],
+        ['Ch10 PMU', 'BOD 欠压复位默认=0；Hibernation 关 RTC 外设时 EXT0 失效 (仅 EXT1/Timer)', 'e10_2'],
         ['Ch13 WDT', 'MWDT/RWDT 钥匙 0x50D83AA1 · 超级看门狗 SWD 钥匙 0x8F1D312A', 'e13_1'],
+        ['Ch17 SYS', 'SYSTEM_CACHE_CONTROL 位于 +0x48；PERIP_RST_EN1 复位 0x1FE 默认置位!', 'e17_1'],
         ['Ch19 AES', '无 AES-192！DMA-AES 算完停在 STATE=2 必须写 AES_DMA_EXIT=1 退出', 'e19_1'],
         ['Ch25 RNG', 'Wi-Fi/BT 关闭时必须开启 SAR ADC 熵源，否则退化为可预测伪随机数!', 'e25_1'],
-        ['Ch26/27', 'UART 写 REG_UPDATE / I2C 写 CONF_UPGATE / LEDC 写 PARA_UP 才同步生效!', 'e26_1'],
-        ['Ch39 ADC2', 'SAR ADC2 (GPIO11~20) 与 Wi-Fi 共享仲裁器，Wi-Fi 开启优先用 ADC1!', 'e39_2']
+        ['Ch26~35', 'RS485 由 DTR 控方向；I2C 写 CONF_UPGATE / SPI 写 bit23 UPDATE / LEDC 写 PARA_UP', 'e27_1'],
+        ['Ch37/39', 'RMT CARRIER_EN 复位=1(WS2812B必清0)；DIG ADC2 勘误不可用，首选 ADC1!', 'e39_2']
       ];
       body.innerHTML = `
         <div class="tbx-card">
-          <b style="color:#fbbf24">🔥 ESP32-S3 TRM v1.8 十二大必避硬件红线与手册勘误（点击直达实验台）</b>
+          <b style="color:#fbbf24">🔥 ESP32-S3 TRM v1.8 十六大必避硬件红线与手册勘误总表（点击直达实验台）</b>
           <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
             ${items.map(it=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;background:#0b1120;border:1px solid #1e293b;border-radius:6px">
               <div><b style="color:#38bdf8">${it[0]}</b>：<span style="color:#cbd5e1">${it[1]}</span></div>
@@ -6025,9 +6435,10 @@ function selectSection(id) {
       const swOk = 'serviceWorker' in navigator && location.protocol.startsWith('http');
       body.innerHTML = `
         <div class="tbx-card ok">
-          <b style="color:#4ade80;font-size:14px">🚀 ESP32-S3 交互式硬件学习系统 ${APP_VERSION}</b><br>
-          • <b>手册基准</b>：<code>ESP32-S3 技术参考手册（中文版 v1.8，1438页）</code> 全 6 卷 39 章 64 模块<br>
-          • <b>离线引擎</b>：${swOk ? '✅ PWA Service Worker (Network-First + 2.5s 离线兜底 v1.1)' : 'ℹ️ 本地文件预览模式 (部署至 HTTPS 后自动启用离线 PWA)'}<br>
+          <b style="color:#4ade80;font-size:14px">🚀 ESP32-S3 交互式硬件学习系统 ${APP_VERSION} (旗舰精校版)</b><br>
+          • <b>手册基准</b>：<code>ESP32-S3 技术参考手册（中文版 v1.8，1438页）</code> 全 6 卷 39 章 64 模块逐位精校<br>
+          • <b>v2.0 升级</b>：全 64 模块 TRM 硬件规格卡 + 100% 交互式 32-bit 寄存器台 + 全快照一键复位 + 6 合 1 工程工具箱<br>
+          • <b>离线引擎</b>：${swOk ? '✅ PWA Service Worker (Network-First + 2.5s 离线兜底 v2.0)' : 'ℹ️ 本地文件预览模式 (部署至 HTTPS 后自动启用离线 PWA)'}<br>
           • <b>我的进度</b>：已掌握 <b>${userState.mastered.length} / ${FLAT_LEAVES.length}</b> 节 · 已收藏 <b>${userState.bookmarks.length}</b> 节
         </div>
         <div class="tbx-card">

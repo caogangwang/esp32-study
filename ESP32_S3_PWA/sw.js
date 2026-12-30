@@ -1,4 +1,4 @@
-const CACHE_NAME = 'esp32-s3-trm-v1.1';
+const CACHE_NAME = 'esp32-s3-trm-v2.0';
 const ASSETS = [
   './',
   './index.html',

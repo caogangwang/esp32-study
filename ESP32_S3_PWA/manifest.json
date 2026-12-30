@@ -1,7 +1,7 @@
 {
   "name": "ESP32-S3 交互式硬件学习系统 (TRM v1.8)",
   "short_name": "ESP32-S3",
-  "description": "ESP32-S3 全 6 卷 39 章交互式硬件架构动画、32-bit 寄存器位级控制台与工程计算器（TRM v1.8 精校版 · 支持完全离线）",
+  "description": "ESP32-S3 全 6 卷 39 章 64 模块交互式硬件架构动画、32-bit 寄存器位级控制台与 6合1 工程计算器（TRM v1.8 精校版 v2.0 · 支持完全离线）",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
