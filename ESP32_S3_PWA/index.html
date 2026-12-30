@@ -161,7 +161,7 @@ html, body {
   height: 40px; flex-shrink: 0; background: var(--panel); border-bottom: 1px solid var(--border);
   display: flex; align-items: center; justify-content: space-between; padding: 0 10px; gap: 6px;
 }
-.mode-tabs { display: flex; align-items: center; gap: 5px; flex-shrink: 0; overflow-x: auto; }
+.mode-tabs { display: flex; align-items: center; gap: 5px; flex-shrink: 1; max-width: 56%; overflow-x: auto; }
 .mode-tab {
   padding: 5px 9px; border-radius: 5px; font-size: 11.5px; font-weight: 500;
   color: var(--text-dim); background: transparent; border: 1px solid transparent;
@@ -203,10 +203,10 @@ html, body {
 }
 .stage-toolbar-inline:empty { display: none; }
 .svg-host {
-  flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center;
-  padding: 8px; overflow: auto; position: relative;
+  flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 10px 12px 28px 12px; overflow: auto; position: relative;
 }
-.svg-host svg { width: 100%; height: 100%; max-width: 100%; max-height: 100%; display: block; }
+.svg-host svg { width: 100%; height: 100%; max-width: 100%; max-height: 100%; flex: 1; min-height: 0; display: block; }
 .ch-live-badge {
   position: absolute; right: 10px; bottom: 6px; z-index: 5;
   background: rgba(15, 23, 42, 0.84); border: 1px solid var(--ch-accent);
@@ -355,8 +355,8 @@ html, body {
 .svg-box:hover { filter: brightness(1.1); }
 .svg-dim { fill: #94a3b8; font-size: 10.5px; pointer-events: none; }
 .flow-particle { fill: none; stroke-dasharray: 6 12; stroke-linecap: round; pointer-events: none; }
-.canvas-html-host { width: 100%; height: 100%; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
-.data-table { width: 100%; border-collapse: collapse; font-size: 11.5px; font-family: var(--font-mono); }
+.canvas-html-host { width: 100%; height: 100%; overflow: auto; padding: 10px 12px 28px; display: flex; flex-direction: column; gap: 8px; }
+.data-table { width: 100%; min-width: 500px; border-collapse: collapse; font-size: 11.5px; font-family: var(--font-mono); }
 .data-table th { position: sticky; top: 0; background: #1e293b; color: #94a3b8; text-align: left; padding: 6px 8px; border-bottom: 1px solid #334155; font-weight: 600; z-index: 2; }
 .data-table td { padding: 5px 8px; border-bottom: 1px solid rgba(51,65,85,0.45); color: #e2e8f0; }
 .data-table tbody tr { transition: background 0.14s; cursor: pointer; }
@@ -456,8 +456,8 @@ html, body {
   .pane-toggle, .stage-meta, .sq-zoom-btn, .sq-zoom-lbl { display: none !important; }
   .stage-header { height: auto; min-height: 38px; padding: 4px 8px; overflow-x: auto; }
   .stage-toolbar-inline { flex-wrap: nowrap !important; overflow-x: auto !important; padding: 6px 8px !important; gap: 6px; }
-  .svg-host { padding: 4px !important; align-items: flex-start !important; }
-  .svg-host svg { width: 100%; height: auto; min-height: 240px; }
+  .svg-host { padding: 6px 6px 26px 6px !important; align-items: stretch !important; justify-content: flex-start !important; }
+  .svg-host svg { width: 100%; height: auto; flex: 0 0 auto; min-height: 220px; }
   .playback-bar { height: 46px; padding: 0 8px; justify-content: center; }
   .playback-bar .status-ticker { display: none !important; }
   .playback-bar .ctrl-group { width: 100%; justify-content: space-between; gap: 4px; }
@@ -491,7 +491,7 @@ html, body {
       <button id="mobMenuBtn" class="mob-menu-btn" type="button">☰ 目录</button>
       <span class="brand-badge">ESP32-S3</span>
       <span class="brand-title">交互式硬件架构与底层原理学习系统</span>
-      <span class="brand-sub">TRM v1.8 · 双核 Xtensa LX7 240MHz + PIE AI · v1.0</span>
+      <span class="brand-sub">TRM v1.8 · 双核 Xtensa LX7 240MHz + PIE AI · v1.1</span>
       <span id="mobCurSec" class="mob-cur-sec">1.1 PIE 128-bit 向量架构</span>
     </div>
     <div class="legend-bar" title="全局硬件信号色标规范">
@@ -504,7 +504,7 @@ html, body {
     </div>
     <div class="top-tools-grp">
       <button id="btnToolbox" class="tool-launch-btn" type="button" title="打开 ESP32-S3 时钟/Strapping引脚/PWM/串口/CAN/内存工具箱">🧰 工具箱</button>
-      <button id="btnVerInfo" class="ver-pill" type="button" title="查看版本与离线缓存更新">v1.0</button>
+      <button id="btnVerInfo" class="ver-pill" type="button" title="查看版本与离线缓存更新">v1.1</button>
     </div>
   </header>
 
@@ -601,7 +601,7 @@ html, body {
 /* ============================================================================
  * ESP32-S3 TRM v1.8 核心交互引擎 (全 6 卷 39 章 64 模块)
  * ============================================================================ */
-const APP_VERSION = 'v1.0';
+const APP_VERSION = 'v1.1';
 const STORAGE_KEY = 'esp32_s3_trm_pwa_v1';
 
 const TOC_DATA = [
@@ -1164,6 +1164,50 @@ function syncQuickOps() {
   if (dn) { const on = userState.mastered.includes(id); dn.classList.toggle('on-done', on); dn.textContent = on ? '✅' : '✓'; }
 }
 
+/* 自动校准 SVG 内所有 <text> 尺寸，保证在任何系统/中文字体下永不越界或贴边 */
+function fitSvgTextNodes(host) {
+  const svg = host && host.querySelector('svg');
+  if (!svg || typeof svg.querySelectorAll !== 'function') return;
+  const vbAttr = (svg.getAttribute('viewBox') || '0 0 820 430').trim().split(/\s+/).map(Number);
+  const vw = vbAttr[2] || 820;
+  const rects = [];
+  svg.querySelectorAll('rect').forEach(r => {
+    const x = parseFloat(r.getAttribute('x')), y = parseFloat(r.getAttribute('y'));
+    const w = parseFloat(r.getAttribute('width')), h = parseFloat(r.getAttribute('height'));
+    if (isFinite(x) && isFinite(y) && isFinite(w) && isFinite(h) && w >= 48 && h >= 22) {
+      rects.push({ x, y, w, h, area: w * h });
+    }
+  });
+  svg.querySelectorAll('text').forEach(el => {
+    if (typeof el.getComputedTextLength !== 'function') return;
+    const len = el.getComputedTextLength();
+    if (!len || !isFinite(len)) return;
+    const x = parseFloat(el.getAttribute('x')), y = parseFloat(el.getAttribute('y'));
+    if (!isFinite(x) || !isFinite(y)) return;
+    const anc = el.getAttribute('text-anchor') || 'start';
+    let minX = 12, maxX = vw - 12;
+    let bestRect = null;
+    for (const r of rects) {
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
+        if (!bestRect || r.area < bestRect.area) bestRect = r;
+      }
+    }
+    if (bestRect) {
+      const pad = Math.min(10, Math.max(5, bestRect.w * 0.04));
+      minX = bestRect.x + pad;
+      maxX = bestRect.x + bestRect.w - pad;
+    }
+    const avail = anc === 'middle'
+      ? Math.max(20, Math.min(x - minX, maxX - x) * 2)
+      : (anc === 'end' ? Math.max(20, x - minX) : Math.max(20, maxX - x));
+    if (len > avail) {
+      const curFs = parseFloat(el.getAttribute('font-size')) || parseFloat(getComputedStyle(el).fontSize) || 12;
+      const newFs = Math.max(8, curFs * (avail / len) * 0.96);
+      el.style.fontSize = newFs.toFixed(2) + 'px';
+    }
+  });
+}
+
 function renderAll() {
   const sec = SECTIONS[APP.sectionId];
   if (!sec) return;
@@ -1176,7 +1220,9 @@ function renderAll() {
   metaEl.textContent = sec.meta || '';
   metaEl.title = sec.meta || '';
 
-  renderStagePreservingInput(sec, document.getElementById('stageHost'), document.getElementById('inlineToolbar'));
+  const stageEl = document.getElementById('stageHost');
+  renderStagePreservingInput(sec, stageEl, document.getElementById('inlineToolbar'));
+  fitSvgTextNodes(stageEl);
   document.getElementById('guideHost').innerHTML = sec.guide();
   renderRegisters(sec);
   syncQuickOps();
@@ -1262,9 +1308,9 @@ function selectSection(id) {
         <rect x="24" y="48" width="244" height="176" rx="9" class="svg-box" stroke="#06b6d4"/>
         <text x="146" y="76" text-anchor="middle" fill="#38bdf8" font-weight="800" font-size="13">8×128-bit 向量寄存器 q0~q7</text>
         ${Array.from({length:Math.min(8,cur[1])},(_,i)=>`<rect x="${40+i*27}" y="94" width="23" height="32" rx="4" fill="rgba(6,182,212,0.2)" stroke="#06b6d4"/><text x="${51+i*27}" y="114" text-anchor="middle" fill="#e2e8f0" font-size="9">${cur[1]===16?'2B':'L'+i}</text>`).join('')}
-        <text x="146" y="152" text-anchor="middle" fill="#4ade80" font-family="var(--font-mono)" font-size="11.5">单拍 128-bit 总线载入 = 4× 传统 FPU!</text>
-        <text x="146" y="180" text-anchor="middle" class="svg-dim">另配 16×32b AR + 16×32b FR + 128b UA_STATE</text>
-        <text x="146" y="204" text-anchor="middle" fill="#fbbf24" font-size="10.5">SAR=${p.sar} · SAR_BYTE=${p.sarByte} · FFT=${8<<p.fftWidth}点</text>
+        <text x="146" y="152" text-anchor="middle" fill="#4ade80" font-family="var(--font-mono)" font-size="10.5">单拍 128-bit 载入 = 4× 传统 FPU!</text>
+        <text x="146" y="178" text-anchor="middle" class="svg-dim" font-size="9.5">另配 16×32b AR + FR + 128b UA_STATE</text>
+        <text x="146" y="202" text-anchor="middle" fill="#fbbf24" font-size="10">SAR=${p.sar} · BYTE=${p.sarByte} · FFT=${8<<p.fftWidth}点</text>
 
         <rect x="304" y="48" width="212" height="176" rx="9" fill="#162033" stroke="#22c55e" stroke-width="2"/>
         <text x="410" y="78" text-anchor="middle" fill="#4ade80" font-weight="800" font-size="13">并行 SIMD MAC 阵列</text>
@@ -1275,10 +1321,10 @@ function selectSection(id) {
 
         <rect x="552" y="48" width="244" height="176" rx="9" class="svg-box" stroke="#a855f7"/>
         <text x="674" y="76" text-anchor="middle" fill="#c084fc" font-weight="800" font-size="13">高精度累加寄存器组</text>
-        <rect x="572" y="92" width="204" height="44" rx="6" fill="#0b1120" stroke="#a855f7"/>
-        <text x="674" y="118" text-anchor="middle" fill="#d8b4fe" font-family="var(--font-mono)" font-weight="700" font-size="12">QACC_H/L (320b: ${cur[2]})</text>
-        <rect x="572" y="146" width="204" height="44" rx="6" fill="#0b1120" stroke="#f59e0b"/>
-        <text x="674" y="172" text-anchor="middle" fill="#fbbf24" font-family="var(--font-mono)" font-weight="700" font-size="12">ACCX (40-bit 标量全通道和)</text>
+        <rect x="564" y="92" width="220" height="44" rx="6" fill="#0b1120" stroke="#a855f7"/>
+        <text x="674" y="118" text-anchor="middle" fill="#d8b4fe" font-family="var(--font-mono)" font-weight="700" font-size="10.5">QACC_H/L (320b: ${cur[2]})</text>
+        <rect x="564" y="146" width="220" height="44" rx="6" fill="#0b1120" stroke="#f59e0b"/>
+        <text x="674" y="172" text-anchor="middle" fill="#fbbf24" font-family="var(--font-mono)" font-weight="700" font-size="10.5">ACCX (40-bit 标量全通道和)</text>
         <text x="674" y="210" text-anchor="middle" class="svg-dim">支持宽动态范围防中间溢出</text>
 
         <line x1="268" y1="136" x2="304" y2="136" stroke="#06b6d4" stroke-width="3" class="flow-particle"/>
@@ -1287,7 +1333,7 @@ function selectSection(id) {
         <rect x="24" y="246" width="772" height="160" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="274" fill="#fbbf24" font-weight="800" font-size="12.5">ESP-DSP &amp; ESP-NN 实战提速指南（TRM 1.5~1.6）：</text>
         <text x="44" y="306" fill="#e2e8f0" font-size="12">• <tspan fill="#4ade80" font-weight="700">128-bit 对齐铁律</tspan>：向量缓冲区务必用 <tspan font-family="var(--font-mono)" fill="#38bdf8">__attribute__((aligned(16)))</tspan> 对齐，否则静默掩码丢低 4 位！</text>
-        <text x="44" y="336" fill="#e2e8f0" font-size="12">• <tspan fill="#c084fc" font-weight="700">8 路单周期快速 GPIO</tspan>：PIE 内置 8-bit <code>GPIO_OUT/GPIO_IN</code> 寄存器直连 CPU，适合软模拟超高速并口/时序！</text>
+        <text x="44" y="336" fill="#e2e8f0" font-size="12">• <tspan fill="#c084fc" font-weight="700">8 路单周期快速 GPIO</tspan>：PIE 内置 8-bit <tspan font-family="var(--font-mono)" fill="#7dd3fc">GPIO_OUT/GPIO_IN</tspan> 寄存器直连 CPU，适合软模拟超高速并口/时序！</text>
         <text x="44" y="368" class="svg-dim">• 切换到 1.2 节亲自点击体验单周期快速 GPIO 与 5 级流水线 M→E 数据冒险！</text>
       </svg>`;
     }
@@ -1593,7 +1639,7 @@ function selectSection(id) {
         <rect x="172" y="92" width="116" height="44" rx="5" fill="#0b1120" stroke="#22c55e"/><text x="230" y="118" text-anchor="middle" fill="#4ade80" font-family="var(--font-mono)" font-size="11">[30] suc_eof</text>
         <rect x="296" y="92" width="116" height="44" rx="5" fill="#0b1120" stroke="#ef4444"/><text x="354" y="118" text-anchor="middle" fill="#f87171" font-family="var(--font-mono)" font-size="11">[28] err_eof</text>
         <rect x="420" y="92" width="170" height="44" rx="5" fill="#0b1120" stroke="#06b6d4"/><text x="505" y="118" text-anchor="middle" fill="#38bdf8" font-family="var(--font-mono)" font-size="11">[23:12] length (有效B)</text>
-        <rect x="598" y="92" width="168" height="44" rx="5" fill="#0b1120" stroke="#a855f7"/><text x="682" y="118" text-anchor="middle" fill="#c084fc" font-family="var(--font-mono)" font-size="11">[11:0] size (容量≤4095)</text>
+        <rect x="598" y="92" width="168" height="44" rx="5" fill="#0b1120" stroke="#a855f7"/><text x="682" y="118" text-anchor="middle" fill="#c084fc" font-family="var(--font-mono)" font-size="10">[11:0] size (容量≤4095)</text>
         <text x="54" y="168" fill="#4ade80" font-family="var(--font-mono)" font-size="12">DW1 (+0x04): buffer_ptr (内部 SRAM 或 外部 PSRAM 地址，RX 须按对齐规则!)</text>
         <text x="54" y="198" fill="#fbbf24" font-family="var(--font-mono)" font-size="12">DW2 (+0x08): next_desc_ptr (下一节点地址，0=尾节点；⚠️ 必须位于内部 SRAM!)</text>
 
@@ -1959,12 +2005,12 @@ function selectSection(id) {
         <rect x="292" y="282" width="236" height="106" rx="9" fill="#162033" stroke="${isRtc?'#a855f7':'#334155'}" stroke-width="${isRtc?2:1}"/>
         <text x="410" y="310" text-anchor="middle" fill="${isRtc?'#c084fc':'#64748b'}" font-weight="800" font-size="13">3. RTC IO MUX (0x6000_8400)</text>
         <text x="410" y="338" text-anchor="middle" fill="${isRtc?'#e2e8f0':'#64748b'}" font-size="11.5">${isRtc?'✅ GPIO0~21 支持 Deep-sleep / ULP':'❌ GPIO26~48 无 RTC/模拟功能'}</text>
-        <text x="410" y="364" text-anchor="middle" class="svg-dim">ADC1(1~10)·ADC2(11~20)·Touch(1~14)·USB(19/20)</text>
+        <text x="410" y="364" text-anchor="middle" class="svg-dim" font-size="9.5">ADC1/2 · Touch(1~14) · USB(19/20)</text>
 
         <rect x="580" y="94" width="216" height="236" rx="10" fill="#0b1120" stroke="#f59e0b" stroke-width="2"/>
         <text x="688" y="128" text-anchor="middle" fill="#fbbf24" font-weight="800" font-size="16">物理焊盘 GPIO${g.selPin}</text>
         <text x="688" y="160" text-anchor="middle" fill="#38bdf8" font-size="12">MCU_SEL = Func${(g.ioMuxCfg>>>12)&7}</text>
-        <text x="688" y="188" text-anchor="middle" fill="#4ade80" font-size="12">DRV=${(g.ioMuxCfg>>>10)&3} · IE=${(g.ioMuxCfg>>>9)&1} · WPU=${(g.ioMuxCfg>>>8)&1}</text>
+        <text x="688" y="188" text-anchor="middle" fill="#4ade80" font-size="11">DRV=${(g.ioMuxCfg>>>10)&3} · IE=${(g.ioMuxCfg>>>9)&1} · WPU=${(g.ioMuxCfg>>>8)&1}</text>
         <text x="688" y="218" text-anchor="middle" fill="${(g.selPin===17||g.selPin===18)?'#f87171':'#94a3b8'}" font-size="11">${(g.selPin===17||g.selPin===18)?'⚠️ 17/18 驱动档位 1/2 互换!':(g.selPin>=33&&g.selPin<=37?'⚠️ Octal 模组内部占用!':'支持开漏/滤波/6种中断')}</text>
         <text x="688" y="254" text-anchor="middle" class="svg-dim">供电域: ${g.selPin<=21?'VDD3P3_RTC':(g.selPin>=33&&g.selPin<=37?'VDD3P3_CPU/VDD_SPI可选':'VDD3P3_CPU')}</text>
         <text x="688" y="294" text-anchor="middle" fill="#c084fc" font-size="11">GPIO22~25 不存在 (总计45脚)</text>
@@ -2432,7 +2478,7 @@ function selectSection(id) {
         <text x="44" y="114" fill="#e2e8f0" font-size="12">• 双核 Xtensa LX7 CPU0 / CPU1 + PIE 向量核</text>
         <text x="44" y="142" fill="#e2e8f0" font-size="12">• 512KB 片内 SRAM + ICache / DCache</text>
         <text x="44" y="170" fill="#e2e8f0" font-size="12">• Wi-Fi 2.4GHz + Bluetooth 5 (LE) 基带/射频</text>
-        <text x="44" y="198" fill="#e2e8f0" font-size="12">• GDMA / SPI / UART / I2C / I2S / LCD / USB / MCPWM</text>
+        <text x="44" y="198" fill="#e2e8f0" font-size="11">• GDMA / SPI / UART / I2C / I2S / LCD / USB / MCPWM</text>
         <text x="44" y="234" fill="#fbbf24" font-size="11">供电: VDD3P3_CPU + VDD_SPI (3.3V直通 或 1.8V LDO)</text>
 
         <rect x="420" y="52" width="376" height="214" rx="10" fill="#162033" stroke="#a855f7" stroke-width="2"/>
@@ -2484,7 +2530,7 @@ function selectSection(id) {
         <text x="44" y="240" class="svg-dim">当前唤醒源掩码 RTC_WAKEUP_ENA = ${hex(APP.pmu.wkMask,5)} (右侧可编辑 bit 31:15)</text>
         <rect x="24" y="274" width="772" height="132" rx="9" fill="#162033" stroke="#334155"/>
         <text x="44" y="302" fill="#fbbf24" font-weight="800" font-size="12">表 10.4-3 核心唤醒源兼容性速查：</text>
-        <text x="44" y="332" fill="#4ade80" font-size="12">• 全睡眠通用 (Light + Deep)：RTC_TIMER · EXT0/EXT1 (仅 GPIO0~21) · TOUCH · ULP-FSM · ULP-RISC-V · XTAL_DEAD</text>
+        <text x="44" y="332" fill="#4ade80" font-size="11">• 全睡眠通用 (Light+Deep)：RTC_TIMER · EXT0/1 (仅 GPIO0~21) · TOUCH · ULP-FSM/RISC-V · XTAL_DEAD</text>
         <text x="44" y="362" fill="#fbbf24" font-size="12">• 仅 Light-sleep 可用：任意数字 GPIO · UART0 / UART1 RX 边沿 · Wi-Fi MAC · Bluetooth · USB</text>
         <text x="44" y="390" class="svg-dim">• 拒绝睡眠机制 (10.4.5)：若进入休眠瞬间已有待处理唤醒信号，PMU 自动置位 SLP_REJECT=1 取消休眠防死锁！</text>
       </svg>`;
@@ -2513,7 +2559,7 @@ function selectSection(id) {
         <rect x="24" y="238" width="772" height="168" rx="9" fill="#0b1120" stroke="${APP.pmu.rtcStub?'#a855f7':'#06b6d4'}" stroke-width="2"/>
         <text x="44" y="268" fill="#c084fc" font-weight="800" font-size="13">2. 图 10.6-1 Deep-sleep 唤醒启动分流：${APP.pmu.rtcStub?'⚡ 命中 RTC Boot Stub (不启 SPI Flash!)':'常规 SPI Bootloader 启动'}</text>
         <text x="44" y="302" fill="#e2e8f0" font-size="12">Deep-sleep 醒来 → ROM 检查 <tspan fill="#fbbf24" font-family="var(--font-mono)">RTC_STORE6 (入口地址)</tspan> 与 <tspan fill="#fbbf24" font-family="var(--font-mono)">RTC_STORE7 (CRC 校验)</tspan>：</text>
-        <text x="44" y="334" fill="#4ade80" font-size="12">• 校验通过 → 立即跳到 8KB RTC Fast Memory (0x600F_E000 / 0x5000_0000) 运行 Stub，查完传感器可不启 Flash 直接再睡！</text>
+        <text x="44" y="334" fill="#4ade80" font-size="11">• 校验通过 → 跳至 8KB RTC Fast Mem (0x600F_E000 / 0x5000_0000) 运行 Stub，免启 Flash 直接再睡！</text>
         <text x="44" y="366" class="svg-dim">• 校验未设/失败 → 上电初始化 SPI Flash → 载入二级 Bootloader → 启动完整 FreeRTOS 应用。</text>
       </svg>`;
     }
@@ -2622,8 +2668,8 @@ function selectSection(id) {
 
         <rect x="24" y="244" width="772" height="158" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="274" fill="#fbbf24" font-weight="800" font-size="12.5">ESP-IDF 系统底层用途（为什么比 TIMG 更适合做 OS 时基）：</text>
-        <text x="44" y="306" fill="#e2e8f0" font-size="12">• <tspan fill="#4ade80" font-weight="700">COMP0</tspan>：驱动 FreeRTOS Tick 中断 (如 1ms / 10ms)；<tspan fill="#38bdf8" font-weight="700">COMP1/2</tspan>：驱动 <code>esp_timer</code> 微秒级软件定时器！</text>
-        <text x="44" y="338" fill="#e2e8f0" font-size="12">• <b>JTAG 调试同步冻结</b>：<code>UNIT1_CORE0/1_STALL_EN</code> 默认=11，单步调试时自动冻住计数防止一恢复就满屏超时！</text>
+        <text x="44" y="306" fill="#e2e8f0" font-size="12">• <tspan fill="#4ade80" font-weight="700">COMP0</tspan>：驱动 FreeRTOS Tick 中断 (如 1ms / 10ms)；<tspan fill="#38bdf8" font-weight="700">COMP1/2</tspan>：驱动 <tspan font-family="var(--font-mono)" fill="#7dd3fc">esp_timer</tspan> 微秒级软件定时器！</text>
+        <text x="44" y="338" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">JTAG 调试同步冻结</tspan>：<tspan font-family="var(--font-mono)" fill="#7dd3fc">UNIT1_CORE0/1_STALL_EN</tspan> 默认=11，单步调试时自动冻住计数防止一恢复就满屏超时！</text>
         <text x="44" y="370" class="svg-dim">• 门控位：SYSTEM_PERIP_CLK_EN0_REG[29] (SYSTIMER_CLK_EN)</text>
       </svg>`;
     }
@@ -2740,8 +2786,8 @@ function selectSection(id) {
 
         <rect x="24" y="232" width="772" height="170" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="264" fill="#fbbf24" font-weight="800" font-size="12.5">TIMG 选源与重载最佳实践：</text>
-        <text x="44" y="296" fill="#e2e8f0" font-size="12">• 若项目启用了 DFS 动态降频（APB 随负载在 40~80MHz 变动），务必置 <code>Tx_USE_XTAL = 1</code> 锁死 40MHz 基准！</text>
-        <text x="44" y="328" fill="#e2e8f0" font-size="12">• 软件强制立刻重载计数：先填 <code>TxLOADHI/LO</code>，再往 <code>TIMG_TxLOAD_REG (+0x20/0x44)</code> 写任意值即可！</text>
+        <text x="44" y="296" fill="#e2e8f0" font-size="12">• 若项目启用了 DFS 动态降频（APB 随负载在 40~80MHz 变动），务必置 <tspan font-family="var(--font-mono)" fill="#7dd3fc">Tx_USE_XTAL = 1</tspan> 锁死 40MHz 基准！</text>
+        <text x="44" y="328" fill="#e2e8f0" font-size="12">• 软件强制立刻重载计数：先填 <tspan font-family="var(--font-mono)" fill="#7dd3fc">TxLOADHI/LO</tspan>，再往 <tspan font-family="var(--font-mono)" fill="#7dd3fc">TIMG_TxLOAD_REG (+0x20/0x44)</tspan> 写任意值即可！</text>
         <text x="44" y="362" class="svg-dim">• 全片共 4 个通用 54-bit 定时器：TIMG0_T0/T1 (0x6001_F000) + TIMG1_T0/T1 (0x6002_0000)。</text>
       </svg>`;
     }
@@ -2787,8 +2833,8 @@ function selectSection(id) {
 
         <rect x="24" y="238" width="772" height="164" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="272" fill="#38bdf8" font-weight="800" font-size="13">核心测频公式：f_rtc = (C0 × f_XTAL_CLK) / C1</text>
-        <text x="44" y="308" fill="#e2e8f0" font-size="12">• <b>单次模式 (START_CYCLING=0)</b>：写 <code>RTC_CALI_START=1</code> → 轮询 <code>RTC_CALI_RDY==1</code> → 读 <code>C1</code>。</text>
-        <text x="44" y="338" fill="#e2e8f0" font-size="12">• <b>循环模式 (START_CYCLING=1)</b>：硬件后台自动持续测量，等 <code>CYCLING_DATA_VLD==1</code> 随时取最新温漂校准值！</text>
+        <text x="44" y="308" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">单次模式 (START_CYCLING=0)</tspan>：写 <tspan font-family="var(--font-mono)" fill="#7dd3fc">RTC_CALI_START=1</tspan> → 轮询 <tspan font-family="var(--font-mono)" fill="#7dd3fc">RTC_CALI_RDY==1</tspan> → 读 <tspan font-family="var(--font-mono)" fill="#7dd3fc">C1</tspan>。</text>
+        <text x="44" y="338" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">循环模式 (START_CYCLING=1)</tspan>：硬件后台自动持续测量，等 <tspan font-family="var(--font-mono)" fill="#7dd3fc">CYCLING_DATA_VLD==1</tspan> 随时取最新温漂校准值！</text>
         <text x="44" y="370" class="svg-dim">• ESP-IDF 每次进 Deep-sleep 前会自动运行本校准器，把周期存入 RTC_STORE 供高精度唤醒！</text>
       </svg>`;
     }
@@ -2864,7 +2910,7 @@ function selectSection(id) {
         <rect x="24" y="236" width="772" height="164" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="268" fill="#fbbf24" font-weight="800" font-size="12.5">写保护锁 &amp; 休眠暂停规则：</text>
         <text x="44" y="302" fill="#e2e8f0" font-size="12">• 写保护钥匙：MWDT0 (0x6001_F064) / MWDT1 (0x6002_0064) / RWDT (0x6000_80B0) 统一为 <tspan fill="#4ade80" font-family="var(--font-mono)" font-weight="800">0x50D83AA1</tspan>！</text>
-        <text x="44" y="334" fill="#e2e8f0" font-size="12">• <b>RWDT 休眠行为</b>：<code>RTC_CNTL_WDT_PAUSE_IN_SLP</code> 默认=1（休眠时自动暂停不咬人），若需防休眠死锁可清 0！</text>
+        <text x="44" y="334" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">RWDT 休眠行为</tspan>：<tspan font-family="var(--font-mono)" fill="#7dd3fc">RTC_CNTL_WDT_PAUSE_IN_SLP</tspan> 默认=1（休眠时自动暂停不咬人），若需防休眠死锁可清 0！</text>
         <text x="44" y="366" class="svg-dim">• 喂狗动作：往 WDTFEED_REG 写任意值，无论当前卡在 Stage 0~3 哪一步都瞬间重置回 Stage 0！</text>
       </svg>`;
     }
@@ -2888,17 +2934,17 @@ function selectSection(id) {
         <text x="410" y="24" text-anchor="middle" fill="#f8fafc" font-weight="800" font-size="14">模拟超级看门狗 SWD (钥匙 0x8F1D312A) &amp; Flash 引导保护</text>
         <rect x="24" y="54" width="374" height="196" rx="9" fill="#162033" stroke="#a855f7" stroke-width="2"/>
         <text x="211" y="84" text-anchor="middle" fill="#c084fc" font-weight="800" font-size="13.5">模拟超级看门狗 SWD (0x6000_80B4)</text>
-        <text x="44" y="118" fill="#e2e8f0" font-size="12">• 写保护寄存器：<code>RTC_SWD_WPROTECT (0x6000_80B8)</code></text>
+        <text x="44" y="118" fill="#e2e8f0" font-size="12">• 写保护寄存器：<tspan font-family="var(--font-mono)" fill="#7dd3fc">RTC_SWD_WPROTECT (0x6000_80B8)</tspan></text>
         <text x="44" y="148" fill="#4ade80" font-family="var(--font-mono)" font-weight="800" font-size="13">• 专属解锁钥匙：0x8F1D312A (注意区分!)</text>
         <text x="44" y="178" fill="#fbbf24" font-size="12">• 休眠行为：无法暂停！若低功耗不希望吵醒 CPU，</text>
-        <text x="44" y="204" fill="#38bdf8" font-size="12">  可置 <code>SWD_AUTO_FEED_EN=1</code> 让硬件自动响应喂狗！</text>
+        <text x="44" y="204" fill="#38bdf8" font-size="12">  可置 <tspan font-family="var(--font-mono)" fill="#7dd3fc">SWD_AUTO_FEED_EN=1</tspan> 让硬件自动响应喂狗！</text>
         <text x="44" y="232" class="svg-dim">当前状态：${w.swdAutoFeed?'✅ 硬件自动喂狗已启用':'⏳ 需 CPU 响应 SWD_FEED_INT'}</text>
 
         <rect x="422" y="54" width="374" height="196" rx="9" fill="#0b1120" stroke="${w.flashBootEn?'#ef4444':'#22c55e'}" stroke-width="2"/>
         <text x="609" y="84" text-anchor="middle" fill="${w.flashBootEn?'#f87171':'#4ade80'}" font-weight="800" font-size="13.5">Flash 引导保护 (MWDT0 + RWDT)</text>
-        <text x="442" y="118" fill="#e2e8f0" font-size="12">• 芯片上电默认置位 <code>FLASHBOOT_MOD_EN = 1</code>：</text>
-        <text x="442" y="148" fill="#cbd5e1" font-size="12">  - MWDT0: <code>TIMG0_WDTCONFIG0_REG[14]</code></text>
-        <text x="442" y="176" fill="#cbd5e1" font-size="12">  - RWDT : <code>RTC_CNTL_WDTCONFIG0_REG[12]</code></text>
+        <text x="442" y="118" fill="#e2e8f0" font-size="12">• 芯片上电默认置位 <tspan font-family="var(--font-mono)" fill="#7dd3fc">FLASHBOOT_MOD_EN = 1</tspan>：</text>
+        <text x="442" y="148" fill="#cbd5e1" font-size="12">  - MWDT0: <tspan font-family="var(--font-mono)" fill="#7dd3fc">TIMG0_WDTCONFIG0_REG[14]</tspan></text>
+        <text x="442" y="176" fill="#cbd5e1" font-size="12">  - RWDT : <tspan font-family="var(--font-mono)" fill="#7dd3fc">RTC_CNTL_WDTCONFIG0_REG[12]</tspan></text>
         <text x="442" y="208" fill="${w.flashBootEn?'#fca5a5':'#4ade80'}" font-weight="700" font-size="12">${w.flashBootEn?'🚨 裸机未关此位：即使 WDT_EN=0 也会定时重启!':'✅ Bootloader 已清除保护位，移交用户固件!'}</text>
 
         <rect x="24" y="274" width="772" height="128" rx="9" fill="#0b1120" stroke="#334155"/>
@@ -2973,7 +3019,7 @@ function selectSection(id) {
 
         <rect x="24" y="294" width="772" height="108" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="326" fill="#fbbf24" font-weight="800" font-size="12.5">自愈 3 件套 (RTC_CNTL_RTC_EXT_XTL_CONF_REG[6:4])：</text>
-        <text x="44" y="358" fill="#e2e8f0" font-size="12">① <b>AUTO_BACKUP</b> (立即顶班) → ② <b>AUTO_RESTART</b> (等 RESTART_WAIT 重启晶振) → ③ <b>AUTO_RETURN</b> (稳满 STABLE_THRES 自动切回)！</text>
+        <text x="44" y="358" fill="#e2e8f0" font-size="11">① <tspan font-weight="800" fill="#f8fafc">AUTO_BACKUP</tspan> (立即顶班) → ② <tspan font-weight="800" fill="#f8fafc">AUTO_RESTART</tspan> (自动重启晶振) → ③ <tspan font-weight="800" fill="#f8fafc">AUTO_RETURN</tspan> (稳定后自动切回)！</text>
       </svg>`;
     }
   };
@@ -3039,7 +3085,7 @@ function selectSection(id) {
         <rect x="300" y="56" width="220" height="162" rx="9" fill="#0b1120" stroke="${allow?'#22c55e':'#ef4444'}" stroke-width="2.5"/>
         <text x="410" y="92" text-anchor="middle" fill="#38bdf8" font-weight="800" font-size="13">PMS 硬件门禁检查</text>
         <text x="410" y="132" text-anchor="middle" fill="${allow?'#4ade80':'#f87171'}" font-weight="800" font-size="16">${allow?'✅ 放行 (X/W/R 匹配)':'🚫 拦截越权!'}</text>
-        <text x="410" y="168" text-anchor="middle" fill="#fbbf24" font-size="11">${allow?'总线事务正常到达目标':'丢弃写入 · 读返 0 · 报 VIOLATE_INTR'}</text>
+        <text x="410" y="168" text-anchor="middle" fill="#fbbf24" font-size="10">${allow?'总线事务正常到达目标':'丢弃写入 · 读返 0 · 报 VIOLATE_INTR'}</text>
 
         <rect x="582" y="56" width="214" height="162" rx="9" class="svg-box" stroke="#a855f7"/>
         <text x="689" y="92" text-anchor="middle" fill="#c084fc" font-weight="800" font-size="13">受保护片内资源</text>
@@ -3052,8 +3098,8 @@ function selectSection(id) {
 
         <rect x="24" y="248" width="772" height="154" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="278" fill="#fbbf24" font-weight="800" font-size="12.5">片内 SRAM 分割粒度与默认权限要点：</text>
-        <text x="44" y="310" fill="#e2e8f0" font-size="12">• <b>SRAM1 (416KB)</b>：5 条 <b>256 字节对齐</b>分割线把 IBUS 与 DBUS 各切成 3 个独立区间，彻底做到代码区只读执行 (RX)、数据区不可执行 (RW) 防缓冲区溢出！</text>
-        <text x="44" y="342" fill="#e2e8f0" font-size="12">• <b>GDMA 同样受控</b>：每个外设的 GDMA 通道都有专属 <code>PMS_DMA_APBPERI_XX_PMS_CONSTRAIN</code>，防外设 DMA 窃取安全区内存！</text>
+        <text x="44" y="310" fill="#e2e8f0" font-size="11">• <tspan font-weight="800" fill="#f8fafc">SRAM1 (416KB)</tspan>：5 条 <tspan font-weight="800" fill="#f8fafc">256B 对齐</tspan>分割线将 IBUS/DBUS 各切 3 区，实现代码 RX 与数据 RW 隔离防溢出！</text>
+        <text x="44" y="342" fill="#e2e8f0" font-size="11">• <tspan font-weight="800" fill="#f8fafc">GDMA 同样受控</tspan>：各外设 DMA 通道配专属 <tspan font-family="var(--font-mono)" fill="#7dd3fc">PMS_DMA_APBPERI_XX</tspan>，防外设 DMA 窃取安全区内存！</text>
       </svg>`;
     }
   };
@@ -3089,8 +3135,8 @@ function selectSection(id) {
 
         <rect x="24" y="244" width="772" height="156" rx="9" fill="#0b1120" stroke="#a855f7"/>
         <text x="44" y="276" fill="#c084fc" font-weight="800" font-size="13">VECBASE 硬件强制覆盖 + 一次性 *_LOCK 锁定防线：</text>
-        <text x="44" y="310" fill="#e2e8f0" font-size="12">• 设 <code>VECBASE_OVERRIDE_SEL = 2'b11</code> 后，无论 World1 代码怎么写 CPU 内部的 VECBASE，中断永远强制跳进安全世界向量表！</text>
-        <text x="44" y="342" fill="#4ade80" font-size="12">• 所有 PMS 配置完成后将对应 <code>*_LOCK</code> 置 1：硬件瞬间把配置寄存器与锁位本身冻结，直至硬件复位！</text>
+        <text x="44" y="310" fill="#e2e8f0" font-size="11">• 设 <tspan font-family="var(--font-mono)" fill="#7dd3fc">VECBASE_OVERRIDE_SEL = 2'b11</tspan> 后，World1 改写 CPU VECBASE 无效，中断强制进安全世界向量表！</text>
+        <text x="44" y="342" fill="#4ade80" font-size="12">• 所有 PMS 配置完成后将对应 <tspan font-family="var(--font-mono)" fill="#7dd3fc">*_LOCK</tspan> 置 1：硬件瞬间把配置寄存器与锁位本身冻结，直至硬件复位！</text>
       </svg>`;
     }
   };
@@ -3175,7 +3221,7 @@ function selectSection(id) {
         <rect x="24" y="266" width="772" height="136" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="298" fill="#fbbf24" font-weight="800" font-size="12.5">中断嵌套记录表 STATUSTABLE1..13 &amp; NMI 屏蔽保护：</text>
         <text x="44" y="330" fill="#e2e8f0" font-size="12">• 每次进安全中断，WCL 自动把“来源世界”压入 13 级状态表，安全 ISR 结束恢复世界时严格按表弹栈，杜绝嵌套错乱！</text>
-        <text x="44" y="362" fill="#e2e8f0" font-size="12">• <b>NMI 屏蔽 (${w.nmiMask?'激活':'关闭'})</b>：进出临界区自动遮蔽 NMI，避免不可屏蔽中断在世界切换半途中破坏堆栈指针！</text>
+        <text x="44" y="362" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">NMI 屏蔽 (${w.nmiMask?'激活':'关闭'})</tspan>：进出临界区自动遮蔽 NMI，避免不可屏蔽中断在世界切换半途中破坏堆栈指针！</text>
       </svg>`;
     }
   };
@@ -3252,7 +3298,7 @@ function selectSection(id) {
         <rect x="560" y="54" width="236" height="162" rx="9" fill="#162033" stroke="${(!s.core1Reset&&s.core1Clk&&!s.core1Stall)?'#22c55e':'#f59e0b'}" stroke-width="2"/>
         <text x="678" y="84" text-anchor="middle" fill="#fbbf24" font-weight="800" font-size="13.5">Core1 (从核 · 默认复位)</text>
         <text x="678" y="122" text-anchor="middle" fill="#f8fafc" font-weight="700" font-size="13">${c1State}</text>
-        <text x="678" y="156" text-anchor="middle" font-family="var(--font-mono)" fill="#38bdf8" font-size="11">RST=${s.core1Reset} CLK=${s.core1Clk} STALL=${s.core1Stall}</text>
+        <text x="678" y="156" text-anchor="middle" font-family="var(--font-mono)" fill="#38bdf8" font-size="10.5">RST=${s.core1Reset} · CLK=${s.core1Clk} · STALL=${s.core1Stall}</text>
         <text x="678" y="188" text-anchor="middle" class="svg-dim">擦写 Flash 前必须 STALL!</text>
 
         <line x1="260" y1="135" x2="300" y2="135" stroke="#c084fc" stroke-width="3" class="flow-particle"/>
@@ -3260,9 +3306,9 @@ function selectSection(id) {
 
         <rect x="24" y="242" width="772" height="160" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="274" fill="#fbbf24" font-weight="800" font-size="12.5">外设总闸 &amp; 内存电源门控速查 (TRM Ch17)：</text>
-        <text x="44" y="306" fill="#e2e8f0" font-size="12">• <b>外设时钟总闸</b>：<code>SYSTEM_PERIP_CLK_EN0 (+0x18, 复位 0xF9C1_E06F)</code> &amp; <code>EN1 (+0x1C, 复位 0x061E)</code></text>
-        <text x="44" y="336" fill="#e2e8f0" font-size="12">• <b>外设复位总闸</b>：<code>SYSTEM_PERIP_RST_EN0 (+0x20)</code> &amp; <code>RST_EN1 (+0x24)</code> (写 1 复位，写 0 释放)</text>
-        <text x="44" y="366" fill="#e2e8f0" font-size="12">• <b>内存/Cache控制</b>：<code>SYSTEM_CACHE_CONTROL (+0x40)</code> · <code>SYSCON_MEM_POWER_DOWN/UP (0x6002_60AC/B0)</code></text>
+        <text x="44" y="306" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">外设时钟总闸</tspan>：<tspan font-family="var(--font-mono)" fill="#7dd3fc">SYSTEM_PERIP_CLK_EN0 (+0x18, 复位 0xF9C1_E06F)</tspan> &amp; <tspan font-family="var(--font-mono)" fill="#7dd3fc">EN1 (+0x1C, 复位 0x061E)</tspan></text>
+        <text x="44" y="336" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">外设复位总闸</tspan>：<tspan font-family="var(--font-mono)" fill="#7dd3fc">SYSTEM_PERIP_RST_EN0 (+0x20)</tspan> &amp; <tspan font-family="var(--font-mono)" fill="#7dd3fc">RST_EN1 (+0x24)</tspan> (写 1 复位，写 0 释放)</text>
+        <text x="44" y="366" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">内存/Cache控制</tspan>：<tspan font-family="var(--font-mono)" fill="#7dd3fc">SYSTEM_CACHE_CONTROL (+0x40)</tspan> · <tspan font-family="var(--font-mono)" fill="#7dd3fc">SYSCON_MEM_POWER_DOWN/UP (0x6002_60AC/B0)</tspan></text>
       </svg>`;
     }
   };
@@ -3348,7 +3394,7 @@ function selectSection(id) {
         <rect x="24" y="232" width="772" height="172" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="262" fill="#fbbf24" font-weight="800" font-size="12.5">SHA 与安全子系统共享互斥关系（TRM 18.4）：</text>
         <text x="44" y="294" fill="#e2e8f0" font-size="12">• <tspan fill="#c084fc" font-weight="700">HMAC</tspan> 与 <tspan fill="#f43f5e" font-weight="700">DS (数字签名)</tspan> 在硬件底层复用同一颗 SHA 引擎，运行期间自动接管总线，CPU 访问会被阻塞/错乱！</text>
-        <text x="44" y="326" fill="#e2e8f0" font-size="12">• <tspan fill="#38bdf8" font-weight="700">SHA-512/t</tspan> (t∈(0,512), t≠384)：将十进制 ASCII 串+0x80 填进 SHA_T_STRING，位数填 SHA_T_LENGTH，触发 START 自动生成初值。</text>
+        <text x="44" y="326" fill="#e2e8f0" font-size="11">• <tspan fill="#38bdf8" font-weight="700">SHA-512/t</tspan> (t≠384)：十进制 ASCII 串+0x80 填 SHA_T_STRING，位数填 T_LENGTH，写 START 自动生成 IV。</text>
         <text x="44" y="358" class="svg-dim">• 关键地址：MODE(+0x00) · START(+0x10) · CONTINUE(+0x14) · BUSY(+0x18) · DMA_START(+0x1C) · INT_ENA(+0x28)</text>
       </svg>`;
     }
@@ -3499,7 +3545,7 @@ function selectSection(id) {
         <text x="410" y="272" text-anchor="middle" class="svg-dim">另需软件预计算 M' = M⁻¹ mod 2³² 写入 RSA_M_PRIME_REG (+0x800)</text>
         <rect x="24" y="310" width="772" height="96" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="340" fill="#fbbf24" font-weight="800" font-size="12">必走初始化顺序：</text>
-        <text x="44" y="370" fill="#e2e8f0" font-size="12">① SYSTEM_CRYPTO_RSA_CLK_EN=1 → ② 清零 SYSTEM_RSA_MEM_PD=0 → ③ 死等 RSA_CLEAN_REG==1 → ④ 写内存并触发 START！</text>
+        <text x="44" y="370" fill="#e2e8f0" font-size="11">① CRYPTO_RSA_CLK_EN=1 → ② 清 SYSTEM_RSA_MEM_PD=0 → ③ 死等 RSA_CLEAN_REG==1 → ④ 写内存并触发 START！</text>
       </svg>`;
     }
   };
@@ -3912,7 +3958,7 @@ function selectSection(id) {
         <text x="44" y="264" fill="#fbbf24" font-weight="800" font-size="12.5">跨时钟域双寄存器同步机制（UART_ID_REG[31:30]）：</text>
         <text x="44" y="296" fill="#e2e8f0" font-size="12">• <tspan fill="#4ade80" font-weight="700">UPDATE_CTRL = 1 (复位默认)</tspan>：CPU 每次写配置寄存器，硬件自动触发跨域同步到 Core 时钟域，省心但逐个生效。</text>
         <text x="44" y="328" fill="#e2e8f0" font-size="12">• <tspan fill="#38bdf8" font-weight="700">UPDATE_CTRL = 0 (原子批量同步)</tspan>：① 确认 REG_UPDATE==0 → ② 改完波特率/帧格式 → ③ 写 REG_UPDATE=1 等清零。</text>
-        <text x="44" y="362" fill="#fca5a5" font-size="11.5">🚨 硬件流控提醒：UART 支持 RTS/CTS 与软件 XON/XOFF，但串口若开启 TX 扩容 (如 256B)，请勿同时开启被侵占块对应的相邻 UART！</text>
+        <text x="44" y="362" fill="#fca5a5" font-size="11">🚨 流控与扩容：支持 RTS/CTS 与 XON/XOFF；若某串口扩 TX 块 (如 256B)，请勿同时启用被侵占块的相邻 UART！</text>
       </svg>`;
     }
   };
@@ -4133,7 +4179,7 @@ function selectSection(id) {
         <text x="410" y="24" text-anchor="middle" fill="#f8fafc" font-weight="800" font-size="14">I2C 从机时钟拉伸 (Clock Stretching) &amp; 硬件防死锁脉冲恢复</text>
         <rect x="24" y="54" width="772" height="162" rx="9" fill="#0b1120" stroke="#06b6d4"/>
         <text x="44" y="84" fill="#38bdf8" font-weight="800" font-size="13">从机模式 3 大自动时钟拉伸触发源 (当前模拟：${causes[c.stretchCause]})</text>
-        <text x="44" y="114" fill="#e2e8f0" font-size="12">SCL 波形：正常脉冲 ━━┐  ┌──┐  ┌──────────[从机拉低 SCL 暂停主机!]──────────┐  ┌── 写 STRETCH_CLR 放行!</text>
+        <text x="44" y="114" fill="#e2e8f0" font-size="11">SCL 波形：正常脉冲 ━━┐ ┌──┐ ┌──[从机拉低 SCL 暂停主机!]──┐ ┌── 写 STRETCH_CLR 放行!</text>
         <polyline points="60,136 110,136 110,174 150,174 150,136 190,136 190,174 560,174 560,136 600,136 600,174 640,174 640,136 740,136" fill="none" stroke="#06b6d4" stroke-width="3"/>
         <rect x="190" y="130" width="370" height="54" fill="rgba(245,158,11,0.16)" stroke="#f59e0b" stroke-dasharray="4,3"/>
         <text x="375" y="160" text-anchor="middle" fill="#fbbf24" font-weight="700" font-size="12">SCL=0 拉伸中 (可读 STRETCH_CAUSE=${c.stretchCause})</text>
@@ -4142,8 +4188,8 @@ function selectSection(id) {
         <rect x="24" y="240" width="772" height="164" rx="9" fill="#162033" stroke="${c.busStuck?'#ef4444':'#22c55e'}" stroke-width="2"/>
         <text x="44" y="272" fill="${c.busStuck?'#f87171':'#4ade80'}" font-weight="800" font-size="13.5">${c.busStuck?'🚨 故障状态：外部从机死锁并持续拉低 SDA = 0！':'✅ 总线健康：SDA / SCL 空闲均为高电平 (上拉)'}</text>
         <text x="44" y="308" fill="#e2e8f0" font-size="12">硬件救活寄存器 <tspan fill="#38bdf8" font-family="var(--font-mono)">I2C_SCL_RST_CONF_REG</tspan>：</text>
-        <text x="44" y="338" fill="#cbd5e1" font-size="12">• 设 <code>I2C_SCL_RST_SLV_NUM = 9</code> (最高 31) → 置 <code>I2C_SCL_RST_SLV_EN = 1</code> → 硬件自动输出 SCL 脉冲清出卡住的从机字节！</text>
-        <text x="44" y="370" fill="#fbbf24" font-size="11.5">• 附赠防超时：设 <code>I2C_TIME_OUT_REG</code> 防从机无限期拉伸，超时触发 <code>TIME_OUT_INT</code> 通知软件干预！</text>
+        <text x="44" y="338" fill="#cbd5e1" font-size="11">• 设 <tspan font-family="var(--font-mono)" fill="#7dd3fc">SCL_RST_SLV_NUM=9</tspan> (最高31) → 置 <tspan font-family="var(--font-mono)" fill="#7dd3fc">SCL_RST_SLV_EN=1</tspan> → 硬件自动发 SCL 脉冲清出卡死字节！</text>
+        <text x="44" y="370" fill="#fbbf24" font-size="11.5">• 附赠防超时：设 <tspan font-family="var(--font-mono)" fill="#7dd3fc">I2C_TIME_OUT_REG</tspan> 防从机无限期拉伸，超时触发 <tspan font-family="var(--font-mono)" fill="#7dd3fc">TIME_OUT_INT</tspan> 通知软件干预！</text>
       </svg>`;
     }
   };
@@ -4388,7 +4434,7 @@ function selectSection(id) {
         <text x="127" y="96" text-anchor="middle" fill="#fbbf24" font-weight="800" font-size="13">DVP 图像传感器</text>
         <text x="127" y="128" text-anchor="middle" fill="#f8fafc" font-size="12">OV2640 / OV3660 / OV5640</text>
         <text x="127" y="158" text-anchor="middle" fill="#38bdf8" font-size="11">← XCLK (10~20MHz 芯片提供)</text>
-        <text x="127" y="186" text-anchor="middle" class="svg-dim">→ PCLK / VSYNC / HSYNC / D[0..7]</text>
+        <text x="127" y="186" text-anchor="middle" class="svg-dim" font-size="9.5">→ PCLK / VSYNC / HSYNC / D[0..7]</text>
 
         <rect x="290" y="64" width="240" height="162" rx="9" fill="#162033" stroke="#a855f7" stroke-width="2"/>
         <text x="410" y="96" text-anchor="middle" fill="#c084fc" font-weight="800" font-size="13">CAM 硬件采集 + 色彩引擎</text>
@@ -4476,7 +4522,7 @@ function selectSection(id) {
         <text x="410" y="24" text-anchor="middle" fill="#f8fafc" font-weight="800" font-size="14">ESP32-S3 四大 SPI 控制器能力矩阵 (当前查看：GP-SPI${s.ctrl} · ${s.lines}-bit · ${s.mhz} MHz)</text>
         <rect x="24" y="50" width="236" height="172" rx="9" class="svg-box" stroke="#64748b"/>
         <text x="142" y="78" text-anchor="middle" fill="#94a3b8" font-weight="800" font-size="13">SPI0 / SPI1 (系统专用)</text>
-        <text x="40" y="108" fill="#cbd5e1" font-size="11.5">• SPI0: Cache 映射片外 Flash/PSRAM</text>
+        <text x="40" y="108" fill="#cbd5e1" font-size="10.5">• SPI0: Cache 映射片外 Flash/PSRAM</text>
         <text x="40" y="136" fill="#cbd5e1" font-size="11.5">• SPI1: 软件读写/擦除 Flash</text>
         <text x="40" y="164" fill="#f87171" font-size="11.5">• 严禁挂普通用户 SPI 传感器!</text>
         <text x="40" y="196" class="svg-dim">基址: 0x6000_3000 / 0x6000_2000</text>
@@ -4490,7 +4536,7 @@ function selectSection(id) {
 
         <rect x="560" y="50" width="236" height="172" rx="9" fill="${s.ctrl===3?'#162033':'#0b1120'}" stroke="${s.ctrl===3?'#f59e0b':'#334155'}" stroke-width="${s.ctrl===3?2.4:1.3}"/>
         <text x="678" y="78" text-anchor="middle" fill="#fbbf24" font-weight="800" font-size="13.5">GP-SPI3 (常规版)</text>
-        <text x="576" y="108" fill="#fbbf24" font-size="11.5">⚠️ 仅 1 / 2 / 4-bit (无 Octal/DDR)</text>
+        <text x="576" y="108" fill="#fbbf24" font-size="10.5">⚠️ 仅 1/2/4-bit (无 Octal/DDR)</text>
         <text x="576" y="136" fill="#fbbf24" font-size="11.5">⚠️ 仅走 GPIO Matrix · 3 路 CS</text>
         <text x="576" y="164" fill="#f87171" font-size="11.5">❌ 不支持分段配置 DMA</text>
         <text x="576" y="196" class="svg-dim">基址: 0x6002_5000 · GDMA ID=1</text>
@@ -4498,7 +4544,7 @@ function selectSection(id) {
         <rect x="24" y="246" width="772" height="156" rx="9" fill="#0b1120" stroke="#06b6d4"/>
         <text x="44" y="276" fill="#38bdf8" font-weight="800" font-size="13">当前组合极限吞吐估算：GP-SPI${s.ctrl} · ${s.lines}-bit · ${s.mhz} MHz</text>
         <text x="44" y="312" fill="#4ade80" font-family="var(--font-mono)" font-weight="800" font-size="16">理论峰值速率 = ${(s.mhz * s.lines / 8).toFixed(1)} MB/s (${s.mhz * s.lines} Mbps)</text>
-        <text x="44" y="346" fill="#e2e8f0" font-size="12">• 内置 64 字节 CPU 缓冲 <code>SPI_W0..W15_REG</code>（小包免开 DMA，大包无缝切 GDMA ID=0/1）</text>
+        <text x="44" y="346" fill="#e2e8f0" font-size="12">• 内置 64 字节 CPU 缓冲 <tspan font-family="var(--font-mono)" fill="#7dd3fc">SPI_W0..W15_REG</tspan>（小包免开 DMA，大包无缝切 GDMA ID=0/1）</text>
         <text x="44" y="376" class="svg-dim">• 工程推荐：高速 QSPI 屏 / 高速 ADC / 以太网 W5500 放 GP-SPI2；低速 SD/传感放 GP-SPI3。</text>
       </svg>`;
     }
@@ -4535,7 +4581,7 @@ function selectSection(id) {
         <rect x="24" y="224" width="772" height="178" rx="9" fill="#0b1120" stroke="#a855f7"/>
         <text x="44" y="256" fill="#c084fc" font-weight="800" font-size="13">GP-SPI2 独家绝技：Segmented Transfer（硬件分段配置 DMA）</text>
         <text x="44" y="290" fill="#e2e8f0" font-size="12">普通 SPI 发 100 次“写坐标命令 + 发像素数据”需要进 100 次 CPU 中断；而 GP-SPI2 允许把</text>
-        <text x="44" y="318" fill="#4ade80" font-size="12"><b>[CONF 寄存器快照] → [TX 数据块] → [下一笔 CONF 快照] → [下一笔数据]</b> 全部串在一条 GDMA 链表里！</text>
+        <text x="44" y="318" fill="#4ade80" font-size="12"><tspan font-weight="800" fill="#f8fafc">[CONF 寄存器快照] → [TX 数据块] → [下一笔 CONF 快照] → [下一笔数据]</tspan> 全部串在一条 GDMA 链表里！</text>
         <text x="44" y="350" fill="#cbd5e1" font-size="12">硬件自动拉起 CS、自动更新 CMD/ADDR/长度寄存器、零 CPU 唤醒连续跑完上百笔独立 SPI 事务！</text>
         <text x="44" y="382" class="svg-dim">高速补偿：遇读数据错位时调 SPI_DIN_MODE / SPI_DIN_NUM，而非盲目降频！</text>
       </svg>`;
@@ -4721,7 +4767,7 @@ function selectSection(id) {
         <text x="147" y="84" text-anchor="middle" fill="#38bdf8" font-weight="800" font-size="13">DWC2 USB OTG 内核</text>
         <text x="42" y="114" fill="#4ade80" font-size="11.5">• 速率：FS 12Mbps / LS 1.5Mbps</text>
         <text x="42" y="140" fill="#e2e8f0" font-size="11.5">• DFIFO：1024B (256×35-bit RAM)</text>
-        <text x="42" y="166" fill="#fbbf24" font-size="11.5">• Host 8 通道 / Device EP0+6 (≤5 IN)</text>
+        <text x="42" y="166" fill="#fbbf24" font-size="10.2">• Host 8 通道 / Dev EP0+6 (≤5 IN)</text>
         <text x="42" y="196" class="svg-dim">地址空间：0x6008_0000 (256KB)</text>
 
         <rect x="322" y="54" width="206" height="172" rx="9" class="svg-box" stroke="${u.phyOwner?'#22c55e':'#f59e0b'}" stroke-width="2"/>
@@ -4741,7 +4787,7 @@ function selectSection(id) {
 
         <rect x="24" y="252" width="772" height="150" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="284" fill="#fbbf24" font-weight="800" font-size="12.5">USB OTG 开发避坑指南：</text>
-        <text x="44" y="316" fill="#e2e8f0" font-size="12">1. <tspan fill="#f87171" font-weight="700">烧录变“砖”假象</tspan>：程序把 PHY 切给 USB OTG 后，串口日志会消失且无法自动进下载——按住 BOOT(GPIO0) 再点 RST 即可回 ROM 下载！</text>
+        <text x="44" y="316" fill="#e2e8f0" font-size="11">1. <tspan fill="#f87171" font-weight="700">烧录变“砖”假象</tspan>：PHY 切给 OTG 后串口/自动下载消失 — 按住 BOOT(GPIO0) 点 RST 即回 ROM 下载！</text>
         <text x="44" y="346" fill="#e2e8f0" font-size="12">2. <tspan fill="#38bdf8" font-weight="700">Host 模式务必提供 5V VBUS</tspan>：许多精简开发板 USB-C 口没有 5V 升压输出，作 Host 插 U 盘时需短接或外供 5V！</text>
         <text x="44" y="376" class="svg-dim">3. 内置独立 DMA 引擎支持直接搬运内部 SRAM（不走通用 GDMA），支持控制/批量/中断/等时四大传输类型。</text>
       </svg>`;
@@ -4833,7 +4879,7 @@ function selectSection(id) {
 
         <rect x="582" y="54" width="214" height="170" rx="9" class="svg-box" stroke="${u.bridgeExt?'#f59e0b':'#a855f7'}"/>
         <text x="689" y="84" text-anchor="middle" fill="${u.bridgeExt?'#fbbf24':'#c084fc'}" font-weight="800" font-size="13">${u.bridgeExt?'外部芯片 JTAG 接口':'片内双核 Xtensa LX7'}</text>
-        <text x="689" y="122" text-anchor="middle" fill="#e2e8f0" font-size="12">${u.bridgeExt?'经 GPIO Matrix 输出 MTMS/TCK/TDI/TDO':'直接硬件断点/单步/烧写 Flash!'}</text>
+        <text x="689" y="122" text-anchor="middle" fill="#e2e8f0" font-size="10">${u.bridgeExt?'GPIO Matrix 输出 MTMS/TCK/TDI/TDO':'直接硬件断点/单步/烧写 Flash!'}</text>
         <text x="689" y="160" text-anchor="middle" fill="#4ade80" font-size="11">EP1 FIFO ↔ ROM 下载/日志</text>
         <text x="689" y="192" text-anchor="middle" class="svg-dim">GPIO3 Strapping 可切换 PHY 归属</text>
 
@@ -4842,8 +4888,8 @@ function selectSection(id) {
 
         <rect x="24" y="250" width="772" height="150" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="280" fill="#fbbf24" font-weight="800" font-size="12.5">表 33.4-1 与 USB-OTG 共存的 5 种 PHY 选择策略：</text>
-        <text x="44" y="312" fill="#e2e8f0" font-size="12">• 仅用串口/JTAG：出厂默认零配置！  • 仅用 USB-OTG：烧 <code>EFUSE_USB_PHY_SEL + DIS_USB_JTAG</code> 或软件写 <code>RTC_CNTL_SW_USB_PHY_SEL</code>。</text>
-        <text x="44" y="344" fill="#e2e8f0" font-size="12">• 动态二选一：烧 <code>EFUSE_USB_PHY_SEL + STRAP_JTAG_SEL</code> 后，上电 <code>GPIO3=1</code> 走 USB_SERIAL_JTAG，<code>GPIO3=0</code> 走 USB-OTG！</text>
+        <text x="44" y="312" fill="#e2e8f0" font-size="11">• 仅串口/JTAG：出厂默认！ · 仅 OTG：烧 <tspan font-family="var(--font-mono)" fill="#7dd3fc">EFUSE_USB_PHY_SEL+DIS_USB_JTAG</tspan> 或软切 <tspan font-family="var(--font-mono)" fill="#7dd3fc">SW_USB_PHY_SEL</tspan>。</text>
+        <text x="44" y="344" fill="#e2e8f0" font-size="11">• 动态二选一：烧 <tspan font-family="var(--font-mono)" fill="#7dd3fc">USB_PHY_SEL+STRAP_JTAG_SEL</tspan> 后，上电 <tspan font-family="var(--font-mono)" fill="#7dd3fc">GPIO3=1</tspan> 走串口/JTAG，<tspan font-family="var(--font-mono)" fill="#7dd3fc">GPIO3=0</tspan> 走 OTG！</text>
         <text x="44" y="374" class="svg-dim">• 省钱设计：做 ESP32-S3 最小系统板，USB Type-C 的 D-/D+ 直接串 22Ω 进 GPIO19/20，一颗桥接芯片都不用买！</text>
       </svg>`;
     }
@@ -4912,7 +4958,7 @@ function selectSection(id) {
         <rect x="24" y="54" width="234" height="172" rx="9" fill="#162033" stroke="#06b6d4" stroke-width="2"/>
         <text x="141" y="84" text-anchor="middle" fill="#38bdf8" font-weight="800" font-size="13">BIU 总线接口 + IDMAC</text>
         <text x="42" y="114" fill="#4ade80" font-size="11.5">• 4 字描述符 DES0~DES3 链/环</text>
-        <text x="42" y="140" fill="#e2e8f0" font-size="11.5">• DES0[31] OWNER · DES1[12:0] BS</text>
+        <text x="42" y="140" fill="#e2e8f0" font-size="10.5">• DES0[31] OWNER · DES1[12:0] BS</text>
         <text x="42" y="166" fill="#fbbf24" font-size="11.5">• 内置专用 FIFO (BUFFIFO_REG)</text>
         <text x="42" y="196" class="svg-dim">独立于 GDMA，直通片内 SRAM!</text>
 
@@ -4934,8 +4980,8 @@ function selectSection(id) {
 
         <rect x="24" y="250" width="772" height="150" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="280" fill="#fbbf24" font-weight="800" font-size="12.5">ESP32-S3 SDIO 画板巨大优势 &amp; 注意事项：</text>
-        <text x="44" y="312" fill="#e2e8f0" font-size="12">• 相比老 ESP32 固定管脚，ESP32-S3 的 SDHOST 引脚全走 GPIO Matrix，布线超级自由，但 40MHz+ 建议尽量等长并外加 10kΩ 上拉！</text>
-        <text x="44" y="344" fill="#e2e8f0" font-size="12">• 上电初始化发 CMD0 时置 <code>CMD_REG[15] (SEND_INITIALIZATION)=1</code> 自动前导 80 个初始化时钟周期！</text>
+        <text x="44" y="312" fill="#e2e8f0" font-size="11">• 相比老 ESP32 固定管脚，ESP32-S3 SDHOST 全走 GPIO Matrix 布线自由；40MHz+ 建议等长并外接 10kΩ 上拉！</text>
+        <text x="44" y="344" fill="#e2e8f0" font-size="12">• 上电初始化发 CMD0 时置 <tspan font-family="var(--font-mono)" fill="#7dd3fc">CMD_REG[15] (SEND_INITIALIZATION)=1</tspan> 自动前导 80 个初始化时钟周期！</text>
         <text x="44" y="374" class="svg-dim">• 勘误提示：TRM p.1225 将 BMOD_DE 误标为 RO，实际按 p.1207 为 R/W（IDMAC 使能位）。</text>
       </svg>`;
     }
@@ -5030,8 +5076,8 @@ function selectSection(id) {
 
         <rect x="24" y="250" width="772" height="152" rx="9" fill="#162033" stroke="#334155"/>
         <text x="44" y="280" fill="#fbbf24" font-weight="800" font-size="12.5">硬件渐变引擎 (LEDC_CHn_CONF1_REG) &amp; 4-bit 抖动精调：</text>
-        <text x="44" y="312" fill="#e2e8f0" font-size="12">• <b>硬件线性渐变</b>：每过 <code>DUTY_CYCLE</code> 个周期自动增/减 <code>DUTY_SCALE</code>，循环 <code>DUTY_NUM</code> 次后发 <code>DUTY_CHNG_END_INT</code> (伽马曲线可软件分段无缝接力)！</text>
-        <text x="44" y="344" fill="#e2e8f0" font-size="12">• <b>4-bit 抖动 (<code>DUTY_REG[3:0]</code>)</b>：硬件在连续 16 个周期内把余数均匀撒入，等效再多出 4 位超细腻微光亮度！</text>
+        <text x="44" y="312" fill="#e2e8f0" font-size="11">• <tspan font-weight="800" fill="#f8fafc">线性渐变</tspan>：每 <tspan font-family="var(--font-mono)" fill="#7dd3fc">DUTY_CYCLE</tspan> 拍增减 <tspan font-family="var(--font-mono)" fill="#7dd3fc">DUTY_SCALE</tspan>，循环 <tspan font-family="var(--font-mono)" fill="#7dd3fc">DUTY_NUM</tspan> 次后发完成中断 (伽马可分段接力)！</text>
+        <text x="44" y="344" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">4-bit 抖动 (<tspan font-family="var(--font-mono)" fill="#7dd3fc">DUTY_REG[3:0]</tspan>)</tspan>：硬件在连续 16 个周期内把余数均匀撒入，等效再多出 4 位超细腻微光亮度！</text>
         <text x="44" y="376" class="svg-dim">• 省电技巧：选 RC_FAST_CLK (17.5MHz) 时，CPU 进 Light-sleep 呼吸灯依然丝滑运行！</text>
       </svg>`;
     }
@@ -5108,7 +5154,7 @@ function selectSection(id) {
 
         <rect x="24" y="264" width="772" height="140" rx="9" fill="#162033" stroke="#334155"/>
         <text x="44" y="294" fill="#fbbf24" font-weight="800" font-size="12.5">MCPWM 信号流水线全链路（每单元 3 套完全独立通道）：</text>
-        <text x="44" y="328" fill="#e2e8f0" font-size="12">160MHz 预分频 → <b>Timer (0~2)</b> → <b>Operator Generator (UTEZ/UTEA/DTEA...)</b> → <b>Deadtime (RED/FED)</b> → <b>Carrier</b> → <b>Fault 硬件刹车</b> → GPIO!</text>
+        <text x="44" y="328" fill="#e2e8f0" font-size="10.8">160MHz 预分频 → <tspan font-weight="800" fill="#f8fafc">Timer(0~2)</tspan> → <tspan font-weight="800" fill="#f8fafc">Generator(TEZ/EA/EB)</tspan> → <tspan font-weight="800" fill="#f8fafc">Deadtime(RED/FED)</tspan> → <tspan font-weight="800" fill="#f8fafc">Carrier</tspan> → <tspan font-weight="800" fill="#f8fafc">Fault 刹车</tspan> → GPIO!</text>
         <text x="44" y="362" class="svg-dim">另附 3 路 32-bit 硬件捕获通道 CAP0~2 (80MHz APB，1~256 边沿分频)，免 CPU 中断直接测霍尔传感器转速！</text>
       </svg>`;
     }
@@ -5148,8 +5194,8 @@ function selectSection(id) {
 
         <rect x="24" y="278" width="772" height="124" rx="9" fill="#162033" stroke="#334155"/>
         <text x="44" y="308" fill="#c084fc" font-weight="800" font-size="12.5">高频载波调制 (Carrier=${m.carrierEn?'开':'关'}) &amp; 3 路 32-bit 霍尔捕获：</text>
-        <text x="44" y="340" fill="#e2e8f0" font-size="12">• <b>高频载波</b>：可把高压 IGBT 隔离变压器脉冲调制成高频脉冲串，且首脉冲可单独加宽防变压器饱和！</text>
-        <text x="44" y="370" fill="#e2e8f0" font-size="12">• <b>3 路捕获 CAP0~2</b>：独立 32-bit 80MHz 计数器，上升/下降沿硬件锁存时间戳，测电转速/超声波回波零软件误差！</text>
+        <text x="44" y="340" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">高频载波</tspan>：可把高压 IGBT 隔离变压器脉冲调制成高频脉冲串，且首脉冲可单独加宽防变压器饱和！</text>
+        <text x="44" y="370" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">3 路捕获 CAP0~2</tspan>：独立 32-bit 80MHz 计数器，上升/下降沿硬件锁存时间戳，测电转速/超声波回波零软件误差！</text>
       </svg>`;
     }
   };
@@ -5220,7 +5266,7 @@ function selectSection(id) {
             <text x="${x+42}" y="288" text-anchor="middle" fill="${stolen?'#fbbf24':'#e2e8f0'}" font-size="10">${stolen?'被CH0借用!':'48×32b'}</text>
             <text x="${x+42}" y="310" text-anchor="middle" fill="${dma?'#c084fc':'#64748b'}" font-size="9.5" font-weight="700">${dma?'⚡ 支持 DMA!':'FIFO/RAM'}</text>`;
         }).join('')}
-        <text x="44" y="360" fill="#e2e8f0" font-size="12">• <b>时钟源 (<code>RMT_SYS_CONF_REG +0xC0</code>)</b>：1=APB 80MHz · 2=RC_FAST 17.5MHz · 3=XTAL 40MHz (抗调频首选!)</text>
+        <text x="44" y="360" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">时钟源 (<tspan font-family="var(--font-mono)" fill="#7dd3fc">RMT_SYS_CONF_REG +0xC0</tspan>)</tspan>：1=APB 80MHz · 2=RC_FAST 17.5MHz · 3=XTAL 40MHz (抗调频首选!)</text>
         <text x="44" y="388" class="svg-dim">• RX 端自带 8-bit 硬件毛刺滤波器 (RX_FILTER_THRES) 与空闲判帧超时 (IDLE_THRES)，极抗环境光干扰！</text>
       </svg>`;
     }
@@ -5316,9 +5362,9 @@ function selectSection(id) {
 
         <rect x="24" y="250" width="772" height="150" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="280" fill="#fbbf24" font-weight="800" font-size="12.5">x1 / x2 / x4 硬件正交解码原理一览：</text>
-        <text x="44" y="312" fill="#e2e8f0" font-size="12">• <b>x1 模式</b>：CH0 仅在 A 上升沿计数，B 高低决定增/减 → 每周期 1 脉冲。</text>
-        <text x="44" y="340" fill="#e2e8f0" font-size="12">• <b>x2 模式</b>：CH0 在 A 上升沿增、下降沿减，B 高电平时硬件反相 → 每周期 2 脉冲。</text>
-        <text x="44" y="368" fill="#4ade80" font-size="12">• <b>x4 模式 (精度 ×4!)</b>：CH0 测 A (控 B) + CH1 测 B (控 A)，A/B 所有 4 个边沿全部精准计入！</text>
+        <text x="44" y="312" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">x1 模式</tspan>：CH0 仅在 A 上升沿计数，B 高低决定增/减 → 每周期 1 脉冲。</text>
+        <text x="44" y="340" fill="#e2e8f0" font-size="12">• <tspan font-weight="800" fill="#f8fafc">x2 模式</tspan>：CH0 在 A 上升沿增、下降沿减，B 高电平时硬件反相 → 每周期 2 脉冲。</text>
+        <text x="44" y="368" fill="#4ade80" font-size="12">• <tspan font-weight="800" fill="#f8fafc">x4 模式 (精度 ×4!)</tspan>：CH0 测 A (控 B) + CH1 测 B (控 A)，A/B 所有 4 个边沿全部精准计入！</text>
       </svg>`;
     }
   };
@@ -5384,7 +5430,7 @@ function selectSection(id) {
         <rect x="574" y="54" width="222" height="174" rx="9" class="svg-box" stroke="#f59e0b"/>
         <text x="685" y="84" text-anchor="middle" fill="#fbbf24" font-weight="800" font-size="13">隔空接近 &amp; 深睡唤醒</text>
         <text x="685" y="120" text-anchor="middle" fill="#f8fafc" font-size="12">最多 3 路 Approach 累加</text>
-        <text x="685" y="152" text-anchor="middle" fill="${t.proxCnt>=4?'#4ade80':'#38bdf8'}" font-weight="700" font-size="13">累加采样: ${t.proxCnt}/5 ${t.proxCnt>=4?'(已感应手掌!)':''}</text>
+        <text x="685" y="152" text-anchor="middle" fill="${t.proxCnt>=4?'#4ade80':'#38bdf8'}" font-weight="700" font-size="11.5">累加采样: ${t.proxCnt}/5 ${t.proxCnt>=4?'(已感应!)':''}</text>
         <text x="685" y="190" text-anchor="middle" class="svg-dim">支持 Deep-sleep 摸屏唤醒!</text>
 
         <line x1="268" y1="141" x2="304" y2="141" stroke="#06b6d4" stroke-width="3" class="flow-particle"/>
@@ -5392,8 +5438,8 @@ function selectSection(id) {
 
         <rect x="24" y="254" width="772" height="146" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="284" fill="#fbbf24" font-weight="800" font-size="12.5">ESP32-S3 触摸通道极性注意（与老 ESP32 相反！）：</text>
-        <text x="44" y="316" fill="#e2e8f0" font-size="12">• ESP32-S3 测量固定充电次数下的时钟周期数：<b>手指按下 → 电容变大 → 计数值变大（超过阈值触发）</b>！</text>
-        <text x="44" y="346" fill="#e2e8f0" font-size="12">• Deep-sleep 省电：关闭 RTC 外设域时支持 1 个睡眠唤醒脚 (<code>TOUCH_SLP_PAD</code>)；开启 ULP 可实现多键超低功耗扫描！</text>
+        <text x="44" y="316" fill="#e2e8f0" font-size="12">• ESP32-S3 测量固定充电次数下的时钟周期数：<tspan font-weight="800" fill="#f8fafc">手指按下 → 电容变大 → 计数值变大（超过阈值触发）</tspan>！</text>
+        <text x="44" y="346" fill="#e2e8f0" font-size="12">• Deep-sleep 省电：关闭 RTC 外设域时支持 1 个睡眠唤醒脚 (<tspan font-family="var(--font-mono)" fill="#7dd3fc">TOUCH_SLP_PAD</tspan>)；开启 ULP 可实现多键超低功耗扫描！</text>
       </svg>`;
     }
   };
@@ -5459,7 +5505,7 @@ function selectSection(id) {
         <rect x="294" y="54" width="232" height="168" rx="9" fill="#162033" stroke="${preempted?'#ef4444':'#22c55e'}" stroke-width="2.2"/>
         <text x="410" y="84" text-anchor="middle" fill="${preempted?'#f87171':'#4ade80'}" font-weight="800" font-size="13">${a.unit===1?'DIG/RTC ADC1 引擎':'ADC2 仲裁器 (Wi-Fi vs RTC)'}</text>
         <text x="410" y="122" text-anchor="middle" fill="${preempted?'#f87171':'#f8fafc'}" font-weight="800" font-size="14">${preempted?'🚨 被 Wi-Fi PWDET 抢占打断!':'✅ 12-bit SAR 正常转换'}</text>
-        <text x="410" y="156" text-anchor="middle" fill="#38bdf8" font-family="var(--font-mono)" font-size="13">${preempted?'状态 [15:14] = 2b10 (Aborted)':'SAR_CLK ≤ 5 MHz · Vref≈1.1V'}</text>
+        <text x="410" y="156" text-anchor="middle" fill="#38bdf8" font-family="var(--font-mono)" font-size="11.5">${preempted?'状态 [15:14]=2b10 (Aborted)':'SAR_CLK ≤ 5 MHz · Vref≈1.1V'}</text>
         <text x="410" y="190" text-anchor="middle" class="svg-dim">${a.unit===1?'支持 GDMA + 2×IIR 滤波 + 阈值报警':'⚠️ TRM p.1377: DIG ADC2 不可用!'}</text>
 
         <rect x="578" y="54" width="218" height="168" rx="9" class="svg-box" stroke="#a855f7"/>
@@ -5473,8 +5519,8 @@ function selectSection(id) {
 
         <rect x="24" y="248" width="772" height="154" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="278" fill="#fbbf24" font-weight="800" font-size="12.5">ESP32-S3 20 路 ADC 管脚速查 &amp; 精度秘籍：</text>
-        <text x="44" y="310" fill="#4ade80" font-size="12">• <b>ADC1_CH0~9 = GPIO1 ~ GPIO10</b> (首选！永不与 Wi-Fi 冲突，且支持 DIG DMA 连续高速采样与硬件 IIR 滤波！)</text>
-        <text x="44" y="340" fill="#fca5a5" font-size="12">• <b>ADC2_CH0~9 = GPIO11 ~ GPIO20</b> (仅支持单次 RTC 模式；且 GPIO19/20 还被 USB 占用，Wi-Fi 期间可能被抢占！)</text>
+        <text x="44" y="310" fill="#4ade80" font-size="12">• <tspan font-weight="800" fill="#f8fafc">ADC1_CH0~9 = GPIO1 ~ GPIO10</tspan> (首选！永不与 Wi-Fi 冲突，且支持 DIG DMA 连续高速采样与硬件 IIR 滤波！)</text>
+        <text x="44" y="340" fill="#fca5a5" font-size="12">• <tspan font-weight="800" fill="#f8fafc">ADC2_CH0~9 = GPIO11 ~ GPIO20</tspan> (仅支持单次 RTC 模式；且 GPIO19/20 还被 USB 占用，Wi-Fi 期间可能被抢占！)</text>
         <text x="44" y="372" class="svg-dim">• 校准提示：ESP32-S3 出厂在 eFuse 里烧录了高精度曲线拟合校准参数，调用 esp_adc_cali 误差可压到 ±10mV 以内！</text>
       </svg>`;
     }
@@ -5543,8 +5589,8 @@ function selectSection(id) {
 
         <rect x="24" y="256" width="772" height="144" rx="9" fill="#0b1120" stroke="#334155"/>
         <text x="44" y="288" fill="#fbbf24" font-weight="800" font-size="12.5">附录：TRM v1.8 寄存器访问属性 &amp; 保留位写入规范 (p.1429–1431)：</text>
-        <text x="44" y="320" fill="#e2e8f0" font-size="12">• <b>高频属性速记</b>：<code>WT</code>(写1触发脉冲) · <code>WTC</code>(被配对 WT 清0) · <code>SC/SS</code>(硬件自清/自置) · <code>W1C</code>(写1清标志) · <code>WL</code>(未上锁可写)。</text>
-        <text x="44" y="352" fill="#fca5a5" font-size="12">• <b>保留位红线</b>：所有 32-bit 寄存器均严禁随意篡改 Reserved 保留位！请务必 <b>读-改-写 (RMW)</b> 或严格按手册 Reset 默认值回填！</text>
+        <text x="44" y="320" fill="#e2e8f0" font-size="11">• <tspan font-weight="800" fill="#f8fafc">属性速记</tspan>：<tspan font-family="var(--font-mono)" fill="#7dd3fc">WT</tspan>(写1脉冲) · <tspan font-family="var(--font-mono)" fill="#7dd3fc">WTC</tspan>(配对WT清0) · <tspan font-family="var(--font-mono)" fill="#7dd3fc">SC/SS</tspan>(硬件自清/置) · <tspan font-family="var(--font-mono)" fill="#7dd3fc">W1C</tspan>(写1清) · <tspan font-family="var(--font-mono)" fill="#7dd3fc">WL</tspan>(锁前可写)。</text>
+        <text x="44" y="352" fill="#fca5a5" font-size="11">• <tspan font-weight="800" fill="#f8fafc">保留位红线</tspan>：严禁篡改 Reserved 位！务必 <tspan font-weight="800" fill="#f8fafc">读-改-写 (RMW)</tspan> 或按手册 Reset 默认值精确回填！</text>
       </svg>`;
     }
   };
@@ -5981,7 +6027,7 @@ function selectSection(id) {
         <div class="tbx-card ok">
           <b style="color:#4ade80;font-size:14px">🚀 ESP32-S3 交互式硬件学习系统 ${APP_VERSION}</b><br>
           • <b>手册基准</b>：<code>ESP32-S3 技术参考手册（中文版 v1.8，1438页）</code> 全 6 卷 39 章 64 模块<br>
-          • <b>离线引擎</b>：${swOk ? '✅ PWA Service Worker (Network-First + 2.5s 离线兜底 v1.0)' : 'ℹ️ 本地文件预览模式 (部署至 HTTPS 后自动启用离线 PWA)'}<br>
+          • <b>离线引擎</b>：${swOk ? '✅ PWA Service Worker (Network-First + 2.5s 离线兜底 v1.1)' : 'ℹ️ 本地文件预览模式 (部署至 HTTPS 后自动启用离线 PWA)'}<br>
           • <b>我的进度</b>：已掌握 <b>${userState.mastered.length} / ${FLAT_LEAVES.length}</b> 节 · 已收藏 <b>${userState.bookmarks.length}</b> 节
         </div>
         <div class="tbx-card">
